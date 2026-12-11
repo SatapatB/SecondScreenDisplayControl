@@ -4,6 +4,8 @@ export type ScalingMode = 'contain' | 'cover' | 'fill';
 
 export type TransitionType = 'cut' | 'fade';
 
+export type StageMonitorSize = 'sm' | 'md' | 'lg';
+
 export type CornerPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export type MediaLoopMode = 'one' | 'all' | 'off';
@@ -110,6 +112,8 @@ export interface StudioState {
   masterMuted: boolean;
   masterVolume: number;
   selectedDisplayId: number | null;
+  sourceCardWidthPx?: number;
+  stageMonitorSize?: StageMonitorSize;
   timer: TimerState;
   overlays: OverlayState;
 }

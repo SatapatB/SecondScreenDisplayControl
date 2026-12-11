@@ -18,6 +18,7 @@ import type {
   OutputStatus,
   OverlayState,
   ScalingMode,
+  StageMonitorSize,
   StudioSource,
   TimerState,
   TransitionType,
@@ -42,6 +43,8 @@ interface MonitorsBarProps {
   masterMuted: boolean;
   masterVolume: number;
   timerSourceId: string | null;
+  stageMonitorSize: StageMonitorSize;
+  onChangeStageMonitorSize: (size: StageMonitorSize) => void;
   onChangeTransitionType: (t: TransitionType) => void;
   onChangeTransitionDuration: (ms: number) => void;
   onTake: () => void;
@@ -74,6 +77,8 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
   masterMuted,
   masterVolume,
   timerSourceId,
+  stageMonitorSize,
+  onChangeStageMonitorSize,
   onChangeTransitionType,
   onChangeTransitionDuration,
   onTake,
@@ -136,6 +141,36 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Stage Monitor Size S/M/L */}
+            <div
+              role="group"
+              aria-label="ขนาดจอแสดงผลหลัก"
+              className="flex items-center rounded-xl border border-white/[0.07] bg-[#1c1e24] p-0.5"
+            >
+              {(
+                [
+                  { id: 'sm', label: 'S' },
+                  { id: 'md', label: 'M' },
+                  { id: 'lg', label: 'L' },
+                ] as const
+              ).map((sz) => (
+                <button
+                  key={sz.id}
+                  type="button"
+                  aria-pressed={stageMonitorSize === sz.id}
+                  title={`ขนาดจอหลัก: ${sz.label}`}
+                  onClick={() => onChangeStageMonitorSize(sz.id)}
+                  className={`bento-focus cursor-pointer rounded-lg px-2 py-1 text-[11px] font-medium transition duration-150 ease-out ${
+                    stageMonitorSize === sz.id
+                      ? 'bg-[#2a2e38] text-white'
+                      : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  {sz.label}
+                </button>
+              ))}
+            </div>
+
             {/* Cut / Fade Selector */}
             <div className="flex items-center rounded-xl border border-white/[0.07] bg-[#1c1e24] p-0.5">
               <button
@@ -220,7 +255,15 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
 
         {/* Monitor Viewports */}
         {studioMode ? (
-          <div className="flex flex-col items-center gap-3 md:flex-row">
+          <div
+            className={`flex flex-col items-center gap-3 md:flex-row ${
+              stageMonitorSize === 'sm'
+                ? 'mx-auto w-full max-w-[560px]'
+                : stageMonitorSize === 'md'
+                ? 'mx-auto w-full max-w-[740px]'
+                : 'w-full'
+            }`}
+          >
             {/* Preview Monitor */}
             <div className="flex w-full flex-1 flex-col gap-1.5">
               <div className="flex items-center gap-1.5 px-0.5 text-xs">
@@ -294,7 +337,15 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
             </div>
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-[420px]">
+          <div
+            className={`mx-auto w-full ${
+              stageMonitorSize === 'sm'
+                ? 'max-w-[280px]'
+                : stageMonitorSize === 'md'
+                ? 'max-w-[380px]'
+                : 'max-w-[520px]'
+            }`}
+          >
             <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[#c93737]/55 bg-black">
               <StageCanvas
                 source={liveSource}

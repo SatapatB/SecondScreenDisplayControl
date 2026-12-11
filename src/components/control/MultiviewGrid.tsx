@@ -4,6 +4,7 @@ import {
   Clock,
   Film,
   Globe,
+  Minus,
   Monitor,
   MousePointerClick,
   Pencil,
@@ -35,6 +36,8 @@ interface MultiviewGridProps {
   liveSourceId: string | null;
   previewSourceId: string | null;
   selectedSourceId: string | null;
+  cardWidthPx: number;
+  onChangeCardWidthPx: (px: number) => void;
   studioMode: boolean;
   scaling: ScalingMode;
   timer: TimerState;
@@ -66,6 +69,8 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
   liveSourceId,
   previewSourceId,
   selectedSourceId,
+  cardWidthPx,
+  onChangeCardWidthPx,
   studioMode,
   scaling,
   timer,
@@ -144,7 +149,42 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Card Size Control */}
+          <div
+            className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1e24] px-2 py-1"
+            title="ปรับขนาดการ์ด Source"
+          >
+            <button
+              type="button"
+              aria-label="ย่อขนาดจอ Source"
+              title="ย่อขนาดจอ Source"
+              onClick={() => onChangeCardWidthPx(Math.max(150, cardWidthPx - 25))}
+              className="bento-focus cursor-pointer rounded p-0.5 text-zinc-400 transition duration-150 ease-out hover:bg-[#252830] hover:text-zinc-100"
+            >
+              <Minus className="h-3 w-3" aria-hidden="true" />
+            </button>
+            <input
+              type="range"
+              aria-label="ปรับขนาดจอ Source"
+              min={150}
+              max={360}
+              step={15}
+              value={Math.max(150, Math.min(360, cardWidthPx))}
+              onChange={(e) => onChangeCardWidthPx(Number(e.target.value))}
+              className="bento-focus h-1 w-16 cursor-pointer accent-[#6b9bff] sm:w-20"
+            />
+            <button
+              type="button"
+              aria-label="ขยายขนาดจอ Source"
+              title="ขยายขนาดจอ Source"
+              onClick={() => onChangeCardWidthPx(Math.min(360, cardWidthPx + 25))}
+              className="bento-focus cursor-pointer rounded p-0.5 text-zinc-400 transition duration-150 ease-out hover:bg-[#252830] hover:text-zinc-100"
+            >
+              <Plus className="h-3 w-3" aria-hidden="true" />
+            </button>
+          </div>
+
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
@@ -156,7 +196,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
               value={searchQuery}
               onChange={(e) => onChangeSearch(e.target.value)}
               placeholder="ค้นหา..."
-              className="bento-focus w-40 rounded-xl border border-white/[0.08] bg-[#1c1e24] py-1.5 pl-8 pr-3 text-xs text-zinc-100 placeholder:text-zinc-500 sm:w-48"
+              className="bento-focus w-32 rounded-xl border border-white/[0.08] bg-[#1c1e24] py-1.5 pl-8 pr-3 text-xs text-zinc-100 placeholder:text-zinc-500 sm:w-40"
             />
           </div>
 
@@ -183,7 +223,15 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div
+            className="grid gap-2.5"
+            style={{
+              gridTemplateColumns: `repeat(auto-fill, minmax(${Math.max(
+                150,
+                Math.min(360, cardWidthPx)
+              )}px, 1fr))`,
+            }}
+          >
             {sources.map((source, index) => {
               const isLive = source.id === liveSourceId;
               const isPreview = studioMode && source.id === previewSourceId;
@@ -278,7 +326,11 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                   </button>
 
                   {/* Card Footer */}
-                  <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] px-3 py-2">
+                  <div
+                    className={`flex items-center justify-between gap-1.5 border-t border-white/[0.06] ${
+                      cardWidthPx <= 200 ? 'px-2 py-1.5' : 'px-3 py-2'
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => onActivateSource(source.id)}
@@ -287,15 +339,17 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                       <div className="truncate text-xs font-medium text-zinc-100">
                         {source.name}
                       </div>
-                      <div className="truncate text-[11px] text-zinc-400">
-                        {source.type === 'media' &&
-                          `${source.media?.items.length ?? 0} ไฟล์ใน Playlist`}
-                        {source.type === 'camera' && (source.camera?.deviceLabel || 'Camera')}
-                        {source.type === 'desktop' &&
-                          (source.desktop?.sourceName || 'Screen/Window')}
-                        {source.type === 'browser' && (source.browser?.url || 'Web URL')}
-                        {source.type === 'timer' && 'ระบบนับถอยหลัง'}
-                      </div>
+                      {cardWidthPx > 200 ? (
+                        <div className="truncate text-[11px] text-zinc-400">
+                          {source.type === 'media' &&
+                            `${source.media?.items.length ?? 0} ไฟล์ใน Playlist`}
+                          {source.type === 'camera' && (source.camera?.deviceLabel || 'Camera')}
+                          {source.type === 'desktop' &&
+                            (source.desktop?.sourceName || 'Screen/Window')}
+                          {source.type === 'browser' && (source.browser?.url || 'Web URL')}
+                          {source.type === 'timer' && 'ระบบนับถอยหลัง'}
+                        </div>
+                      ) : null}
                     </button>
 
                     <div className="flex items-center gap-1">

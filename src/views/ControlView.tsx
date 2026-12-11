@@ -702,6 +702,10 @@ export const ControlView: React.FC = () => {
             masterMuted={state.masterMuted}
             masterVolume={state.masterVolume}
             timerSourceId={timerSource?.id ?? null}
+            stageMonitorSize={state.stageMonitorSize ?? 'md'}
+            onChangeStageMonitorSize={(stageMonitorSize) =>
+              setState((prev) => ({ ...prev, stageMonitorSize }))
+            }
             onChangeTransitionType={(transitionType) =>
               setState((prev) => ({ ...prev, transitionType }))
             }
@@ -743,6 +747,10 @@ export const ControlView: React.FC = () => {
               liveSourceId={state.liveSourceId}
               previewSourceId={state.previewSourceId}
               selectedSourceId={state.selectedSourceId}
+              cardWidthPx={state.sourceCardWidthPx ?? 210}
+              onChangeCardWidthPx={(sourceCardWidthPx) =>
+                setState((prev) => ({ ...prev, sourceCardWidthPx }))
+              }
               studioMode={state.studioMode}
               scaling={state.scaling}
               timer={state.timer}
