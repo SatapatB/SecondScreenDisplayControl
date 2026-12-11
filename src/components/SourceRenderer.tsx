@@ -1,0 +1,213 @@
+import React, { useEffect, useRef } from 'react';
+import type { ScalingMode, StudioSource, TimerState } from '../types/studio';
+import { useMediaStream } from '../hooks/useMediaStream';
+import { resolveMediaLoopMode, toMediaUrl } from '../utils/mediaUrl';
+import { TimerDisplay } from './TimerDisplay';
+
+interface SourceRendererProps {
+  source: StudioSource;
+  role: 'thumbnail' | 'monitor' | 'output';
+  scaling: ScalingMode;
+  timer: TimerState;
+  shouldPlayAudio: boolean;
+  volume: number;
+  onMediaEnded?: (sourceId: string) => void;
+  refreshNonce?: number;
+}
+
+const SCALING_CLASS: Record<ScalingMode, string> = {
+  contain: 'object-contain',
+  cover: 'object-cover',
+  fill: 'object-fill',
+};
+
+export const SourceRenderer: React.FC<SourceRendererProps> = ({
+  source,
+  role,
+  scaling,
+  timer,
+  shouldPlayAudio,
+  volume,
+  onMediaEnded,
+  refreshNonce = 0,
+}) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamVideoRef = useRef<HTMLVideoElement>(null);
+
+  const streamKind =
+    source.type === 'camera'
+      ? 'camera'
+      : source.type === 'desktop'
+      ? 'desktop'
+      : source.type === 'browser'
+      ? 'browser'
+      : null;
+
+  const streamTargetId =
+    source.type === 'camera'
+      ? source.camera?.deviceId
+      : source.type === 'desktop'
+      ? source.desktop?.desktopSourceId
+      : source.type === 'browser'
+      ? source.id
+      : undefined;
+
+  const browserUrl = source.browser?.url ?? '';
+  const browserZoom = source.browser?.zoomFactor ?? 1;
+  const fallbackName =
+    source.type === 'desktop' ? source.desktop?.sourceName : undefined;
+
+  const { stream, error: streamError, loading: streamLoading } = useMediaStream(
+    streamKind,
+    streamTargetId,
+    refreshNonce,
+    browserUrl,
+    browserZoom,
+    fallbackName
+  );
+
+  // Attach MediaStream to <video> for camera, desktop capture, and single-instance browser tab
+  useEffect(() => {
+    const el = streamVideoRef.current;
+    if (!el) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+    if (stream) {
+      void el.play().catch(() => {
+        // Ignore autoplay rejection
+      });
+    }
+  }, [stream]);
+
+  // Sync video audio & play/pause for media playlist
+  const mediaState = source.media;
+  const currentItem =
+    mediaState && mediaState.items.length > 0
+      ? mediaState.items[mediaState.currentIndex % mediaState.items.length]
+      : undefined;
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !currentItem || currentItem.kind !== 'video') return;
+    el.muted = !shouldPlayAudio;
+    el.volume = Math.max(0, Math.min(1, volume));
+  }, [shouldPlayAudio, volume, currentItem?.id]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !mediaState || !currentItem || currentItem.kind !== 'video') return;
+    if (mediaState.isPlaying) {
+      void el.play().catch(() => {
+        // Ignore autoplay promise rejection
+      });
+    } else {
+      el.pause();
+    }
+  }, [mediaState?.isPlaying, currentItem?.id, currentItem?.path]);
+
+  const objectClass = SCALING_CLASS[scaling];
+
+  if (source.type === 'timer') {
+    return (
+      <TimerDisplay
+        timer={timer}
+        mode="fullscreen"
+        backgroundColor={source.timerConfig?.backgroundColor ?? '#000000'}
+        label={role === 'thumbnail' ? '' : source.timerConfig?.label ?? ''}
+      />
+    );
+  }
+
+  if (source.type === 'media') {
+    if (!currentItem) {
+      return (
+        <div className="flex h-full w-full items-center justify-center bg-black text-xs text-slate-400">
+          ยังไม่มีไฟล์สื่อใน Playlist
+        </div>
+      );
+    }
+
+    const srcUrl = toMediaUrl(currentItem.path);
+    const loopMode = resolveMediaLoopMode(mediaState);
+    const shouldLoopVideo =
+      loopMode === 'one' || (loopMode === 'all' && (mediaState?.items.length ?? 0) === 1);
+
+    if (currentItem.kind === 'image') {
+      return (
+        <img
+          src={srcUrl}
+          alt={currentItem.name}
+          draggable={false}
+          className={`h-full w-full bg-black ${objectClass} select-none`}
+        />
+      );
+    }
+
+    return (
+      <video
+        key={`${currentItem.id}-${role}`}
+        ref={videoRef}
+        src={srcUrl}
+        autoPlay={mediaState?.isPlaying ?? true}
+        loop={shouldLoopVideo}
+        muted={!shouldPlayAudio}
+        playsInline
+        onEnded={() => {
+          if (onMediaEnded) {
+            onMediaEnded(source.id);
+          }
+        }}
+        className={`h-full w-full bg-black ${objectClass}`}
+      />
+    );
+  }
+
+  if (source.type === 'camera' || source.type === 'desktop' || source.type === 'browser') {
+    if (source.type === 'browser' && !browserUrl) {
+      return (
+        <div className="flex h-full w-full items-center justify-center bg-black text-xs text-zinc-400">
+          ยังไม่ได้ระบุ URL
+        </div>
+      );
+    }
+
+    if (streamError) {
+      return (
+        <div className="flex h-full w-full flex-col items-center justify-center bg-black p-3 text-center">
+          <span
+            className={`text-xs font-medium ${
+              role === 'output' ? 'text-zinc-700' : 'text-red-400'
+            }`}
+          >
+            ไม่พบสัญญาณภาพ
+          </span>
+          {role !== 'output' ? (
+            <span className="mt-1 line-clamp-2 max-w-[260px] text-[11px] text-zinc-400">
+              หากหน้าต่างหรืออุปกรณ์ถูกปิด/เปิดใหม่ กดปุ่มแก้ไขเพื่อเลือกอีกครั้ง
+            </span>
+          ) : null}
+        </div>
+      );
+    }
+
+    return (
+      <div className="relative h-full w-full bg-black">
+        <video
+          ref={streamVideoRef}
+          autoPlay
+          muted
+          playsInline
+          className={`h-full w-full bg-black ${objectClass}`}
+        />
+        {streamLoading && !stream ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/75 text-xs text-slate-300">
+            กำลังเชื่อมต่อสัญญาณ...
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return null;
+};

@@ -1,0 +1,119 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+
+export interface DisplayInfo {
+  id: number;
+  label: string;
+  bounds: { x: number; y: number; width: number; height: number };
+  workArea: { x: number; y: number; width: number; height: number };
+  scaleFactor: number;
+  isPrimary: boolean;
+}
+
+export interface OutputStatus {
+  open: boolean;
+  displayId: number | null;
+}
+
+export interface DesktopSourceInfo {
+  id: string;
+  name: string;
+  thumbnailDataUrl: string;
+  appIconDataUrl: string | null;
+  kind: 'screen' | 'window';
+}
+
+export interface PickedMediaFile {
+  path: string;
+  name: string;
+  kind: 'video' | 'image';
+}
+
+const api = {
+  getDisplays: (): Promise<DisplayInfo[]> => ipcRenderer.invoke('displays:get'),
+
+  onDisplaysChanged: (cb: (displays: DisplayInfo[]) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, displays: DisplayInfo[]) => cb(displays);
+    ipcRenderer.on('displays:changed', handler);
+    return () => ipcRenderer.removeListener('displays:changed', handler);
+  },
+
+  openOutput: (displayId?: number): Promise<OutputStatus> =>
+    ipcRenderer.invoke('output:open', displayId),
+
+  closeOutput: (): Promise<void> => ipcRenderer.invoke('output:close'),
+
+  setOutputDisplay: (displayId: number): Promise<void> =>
+    ipcRenderer.invoke('output:set-display', displayId),
+
+  getOutputStatus: (): Promise<OutputStatus> => ipcRenderer.invoke('output:status'),
+
+  onOutputStatusChanged: (cb: (status: OutputStatus) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, status: OutputStatus) => cb(status);
+    ipcRenderer.on('output:status-changed', handler);
+    return () => ipcRenderer.removeListener('output:status-changed', handler);
+  },
+
+  syncStateToOutput: (state: unknown): void => {
+    ipcRenderer.send('state:sync', state);
+  },
+
+  onStudioState: (cb: (state: unknown) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: unknown) => cb(state);
+    ipcRenderer.on('state:update', handler);
+    return () => ipcRenderer.removeListener('state:update', handler);
+  },
+
+  notifyOutputReady: (): void => {
+    ipcRenderer.send('output:ready');
+  },
+
+  onOutputReady: (cb: () => void): (() => void) => {
+    const handler = () => cb();
+    ipcRenderer.on('output:ready', handler);
+    return () => ipcRenderer.removeListener('output:ready', handler);
+  },
+
+  listDesktopSources: (): Promise<DesktopSourceInfo[]> =>
+    ipcRenderer.invoke('sources:list-desktop'),
+
+  pickMediaFiles: (): Promise<PickedMediaFile[]> =>
+    ipcRenderer.invoke('dialog:pick-media'),
+
+  pickImageFile: (): Promise<string | null> =>
+    ipcRenderer.invoke('dialog:pick-image'),
+
+  loadPersistedState: (): Promise<unknown | null> => ipcRenderer.invoke('store:load'),
+
+  savePersistedState: (state: unknown): Promise<void> => ipcRenderer.invoke('store:save', state),
+
+  getBrowserStreamId: (
+    sourceId: string,
+    url: string,
+    zoomFactor?: number
+  ): Promise<string> => ipcRenderer.invoke('browser:get-stream-id', sourceId, url, zoomFactor),
+
+  openBrowserInteract: (sourceId: string, url: string, title?: string): Promise<void> =>
+    ipcRenderer.invoke('browser:interact', sourceId, url, title),
+
+  navigateBrowserSource: (sourceId: string, url: string): Promise<void> =>
+    ipcRenderer.invoke('browser:navigate', sourceId, url),
+
+  reloadBrowserSource: (sourceId: string): Promise<void> =>
+    ipcRenderer.invoke('browser:reload', sourceId),
+
+  goBackBrowserSource: (sourceId: string): Promise<void> =>
+    ipcRenderer.invoke('browser:back', sourceId),
+
+  goForwardBrowserSource: (sourceId: string): Promise<void> =>
+    ipcRenderer.invoke('browser:forward', sourceId),
+
+  setBrowserZoom: (sourceId: string, zoomFactor: number): Promise<void> =>
+    ipcRenderer.invoke('browser:set-zoom', sourceId, zoomFactor),
+
+  destroyBrowserSource: (sourceId: string): Promise<void> =>
+    ipcRenderer.invoke('browser:destroy', sourceId),
+
+  getPathForFile: (file: File): string => webUtils.getPathForFile(file),
+};
+
+contextBridge.exposeInMainWorld('ledApi', api);

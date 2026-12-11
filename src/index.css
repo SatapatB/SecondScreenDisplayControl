@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #0b0c0e;
+  color: #f4f4f5;
+  caret-color: #93b4f5;
+  font-family: 'Segoe UI Variable', 'Segoe UI', 'Leelawadee UI', system-ui, -apple-system, sans-serif;
+}
+
+::selection {
+  background-color: rgba(59, 111, 216, 0.35);
+  color: #f4f4f5;
+}
+
+.bento-tile {
+  background-color: #141519;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.bento-focus {
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b9bff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141519];
+}
+
+@keyframes led-blink {
+  0%,
+  49.99% {
+    color: #ff0000;
+  }
+  50%,
+  100% {
+    color: #ffffff;
+  }
+}
+
+.led-blink {
+  animation: led-blink 0.8s linear infinite;
+}
+
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+.ticker-track {
+  display: inline-block;
+  padding-left: 100%;
+  animation-name: ticker-scroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b0c0e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a2d36;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3e4b;
+}

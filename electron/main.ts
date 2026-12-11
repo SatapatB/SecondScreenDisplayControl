@@ -1,0 +1,481 @@
+import {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  dialog,
+  ipcMain,
+  net,
+  protocol,
+  screen,
+  session,
+} from 'electron';
+import * as path from 'path';
+import { pathToFileURL } from 'url';
+import { loadState, saveState } from './store';
+import {
+  destroyAllBrowserSources,
+  destroyBrowserSource,
+  getBrowserMediaSourceId,
+  goBackBrowserSource,
+  goForwardBrowserSource,
+  navigateBrowserSource,
+  openBrowserInteract,
+  reloadBrowserSource,
+  setBrowserZoom,
+  syncBrowserAudio,
+} from './browserManager';
+import type { DesktopSourceInfo, DisplayInfo, OutputStatus, PickedMediaFile } from './preload';
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'media',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true,
+      bypassCSP: true,
+    },
+  },
+]);
+
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch(
+    'disable-features',
+    'AllowWgcWindowCapturer,AllowWgcScreenCapturer,AllowWgcWindowZeroHz,AllowWgcScreenZeroHz'
+  );
+}
+
+let controlWindow: BrowserWindow | null = null;
+let outputWindow: BrowserWindow | null = null;
+let activeOutputDisplayId: number | null = null;
+let lastSyncedState: unknown = null;
+
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.webm', '.mkv', '.avi', '.m4v']);
+const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg']);
+
+function getViewUrl(view: 'control' | 'output'): string | null {
+  const devUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devUrl) {
+    const sep = devUrl.includes('?') ? '&' : '?';
+    return `${devUrl}${sep}view=${view}`;
+  }
+  return null;
+}
+
+function loadView(win: BrowserWindow, view: 'control' | 'output'): void {
+  const devUrl = getViewUrl(view);
+  if (devUrl) {
+    void win.loadURL(devUrl);
+  } else {
+    const indexPath = path.join(__dirname, '..', 'dist', 'index.html');
+    void win.loadFile(indexPath, { query: { view } });
+  }
+}
+
+function mapDisplays(): DisplayInfo[] {
+  const primary = screen.getPrimaryDisplay();
+  const displays = screen.getAllDisplays();
+  return displays.map((d, index) => ({
+    id: d.id,
+    label: d.label
+      ? `${d.label} (${d.bounds.width}x${d.bounds.height})`
+      : `Display ${index + 1} (${d.bounds.width}x${d.bounds.height})`,
+    bounds: { ...d.bounds },
+    workArea: { ...d.workArea },
+    scaleFactor: d.scaleFactor,
+    isPrimary: d.id === primary.id,
+  }));
+}
+
+function resolveTargetDisplay(displayId?: number | null): Electron.Display {
+  const displays = screen.getAllDisplays();
+  const primary = screen.getPrimaryDisplay();
+  if (typeof displayId === 'number') {
+    const found = displays.find((d) => d.id === displayId);
+    if (found) return found;
+  }
+  const secondary = displays.find((d) => d.id !== primary.id);
+  return secondary ?? primary;
+}
+
+function getOutputStatus(): OutputStatus {
+  const isOpen = Boolean(outputWindow && !outputWindow.isDestroyed());
+  return {
+    open: isOpen,
+    displayId: isOpen ? activeOutputDisplayId : null,
+  };
+}
+
+function notifyOutputStatus(): void {
+  if (controlWindow && !controlWindow.isDestroyed()) {
+    controlWindow.webContents.send('output:status-changed', getOutputStatus());
+  }
+}
+
+function pushDisplaysChanged(): void {
+  if (controlWindow && !controlWindow.isDestroyed()) {
+    controlWindow.webContents.send('displays:changed', mapDisplays());
+  }
+}
+
+function createControlWindow(): void {
+  controlWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1100,
+    minHeight: 700,
+    backgroundColor: '#0b0c0e',
+    title: 'LED Screen Studio',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  });
+
+  loadView(controlWindow, 'control');
+
+  controlWindow.on('closed', () => {
+    controlWindow = null;
+    if (outputWindow && !outputWindow.isDestroyed()) {
+      outputWindow.close();
+    }
+    outputWindow = null;
+    destroyAllBrowserSources();
+    app.quit();
+  });
+}
+
+function openOutputWindow(displayId?: number): OutputStatus {
+  const target = resolveTargetDisplay(displayId ?? activeOutputDisplayId);
+  activeOutputDisplayId = target.id;
+  const bounds = target.bounds;
+
+  if (outputWindow && !outputWindow.isDestroyed()) {
+    outputWindow.setFullScreen(false);
+    outputWindow.setBounds(bounds);
+    outputWindow.setFullScreen(true);
+    outputWindow.setAlwaysOnTop(true, 'screen-saver');
+    outputWindow.showInactive();
+    notifyOutputStatus();
+    return getOutputStatus();
+  }
+
+  outputWindow = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    frame: false,
+    thickFrame: false,
+    roundedCorners: false,
+    transparent: false,
+    backgroundColor: '#000000',
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    autoHideMenuBar: true,
+    resizable: true,
+    movable: false,
+    hasShadow: false,
+    focusable: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  });
+
+  outputWindow.setMenu(null);
+
+  outputWindow.once('ready-to-show', () => {
+    if (!outputWindow || outputWindow.isDestroyed()) return;
+    outputWindow.setBounds(bounds);
+    outputWindow.setFullScreen(true);
+    outputWindow.setAlwaysOnTop(true, 'screen-saver');
+    outputWindow.showInactive();
+    if (lastSyncedState !== null) {
+      outputWindow.webContents.send('state:update', lastSyncedState);
+    }
+  });
+
+  outputWindow.on('closed', () => {
+    outputWindow = null;
+    notifyOutputStatus();
+  });
+
+  loadView(outputWindow, 'output');
+  notifyOutputStatus();
+  return getOutputStatus();
+}
+
+function closeOutputWindow(): void {
+  if (outputWindow && !outputWindow.isDestroyed()) {
+    outputWindow.close();
+  }
+  outputWindow = null;
+  notifyOutputStatus();
+}
+
+function setOutputDisplay(displayId: number): void {
+  const target = resolveTargetDisplay(displayId);
+  activeOutputDisplayId = target.id;
+  if (outputWindow && !outputWindow.isDestroyed()) {
+    outputWindow.setFullScreen(false);
+    outputWindow.setBounds(target.bounds);
+    outputWindow.setFullScreen(true);
+    outputWindow.setAlwaysOnTop(true, 'screen-saver');
+  }
+  notifyOutputStatus();
+}
+
+function registerMediaProtocol(): void {
+  protocol.handle('media', (request) => {
+    try {
+      const parsed = new URL(request.url);
+      let filePath = decodeURIComponent(parsed.pathname);
+      if (process.platform === 'win32' && /^\/[A-Za-z]:/.test(filePath)) {
+        filePath = filePath.slice(1);
+      }
+      const fileUrl = pathToFileURL(filePath).toString();
+      return net.fetch(fileUrl, { headers: request.headers });
+    } catch (err) {
+      console.error('[media://] Error serving file:', request.url, err);
+      return new Response('Not Found', { status: 404 });
+    }
+  });
+}
+
+function setupPermissions(): void {
+  const allowed = new Set([
+    'media',
+    'display-capture',
+    'fullscreen',
+    'audioCapture',
+    'videoCapture',
+  ]);
+
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(allowed.has(permission));
+  });
+
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => {
+    return allowed.has(permission);
+  });
+}
+
+function registerIpcHandlers(): void {
+  ipcMain.handle('displays:get', () => mapDisplays());
+
+  ipcMain.handle('output:open', (_event, displayId?: number) => openOutputWindow(displayId));
+
+  ipcMain.handle('output:close', () => {
+    closeOutputWindow();
+  });
+
+  ipcMain.handle('output:set-display', (_event, displayId: number) => {
+    setOutputDisplay(displayId);
+  });
+
+  ipcMain.handle('output:status', () => getOutputStatus());
+
+  ipcMain.on('state:sync', (_event, state: unknown) => {
+    lastSyncedState = state;
+    if (outputWindow && !outputWindow.isDestroyed()) {
+      outputWindow.webContents.send('state:update', state);
+    }
+
+    if (state && typeof state === 'object') {
+      const s = state as {
+        sources?: Array<{ id: string; type: string; muted?: boolean; volume?: number }>;
+        liveSourceId?: string | null;
+        masterMuted?: boolean;
+        masterVolume?: number;
+        blackout?: boolean;
+      };
+      const sources = Array.isArray(s.sources) ? s.sources : [];
+      const activeBrowserIds = new Set(
+        sources.filter((src) => src.type === 'browser').map((src) => src.id)
+      );
+      const liveSource = sources.find((src) => src.id === s.liveSourceId);
+      const audible = Boolean(
+        liveSource &&
+          !s.blackout &&
+          !s.masterMuted &&
+          (s.masterVolume ?? 1) > 0 &&
+          !liveSource.muted &&
+          (liveSource.volume ?? 1) > 0
+      );
+      syncBrowserAudio(s.liveSourceId ?? null, audible, activeBrowserIds);
+    }
+  });
+
+  ipcMain.handle(
+    'browser:get-stream-id',
+    (event, sourceId: string, url: string, zoomFactor?: number) => {
+      return getBrowserMediaSourceId(sourceId, url, event.sender, zoomFactor);
+    }
+  );
+
+  ipcMain.handle(
+    'browser:interact',
+    (_event, sourceId: string, url: string, title?: string) => {
+      openBrowserInteract(sourceId, url, title);
+    }
+  );
+
+  ipcMain.handle('browser:navigate', (_event, sourceId: string, url: string) => {
+    navigateBrowserSource(sourceId, url);
+  });
+
+  ipcMain.handle('browser:reload', (_event, sourceId: string) => {
+    reloadBrowserSource(sourceId);
+  });
+
+  ipcMain.handle('browser:back', (_event, sourceId: string) => {
+    goBackBrowserSource(sourceId);
+  });
+
+  ipcMain.handle('browser:forward', (_event, sourceId: string) => {
+    goForwardBrowserSource(sourceId);
+  });
+
+  ipcMain.handle('browser:set-zoom', (_event, sourceId: string, zoomFactor: number) => {
+    setBrowserZoom(sourceId, zoomFactor);
+  });
+
+  ipcMain.handle('browser:destroy', (_event, sourceId: string) => {
+    destroyBrowserSource(sourceId);
+  });
+
+  ipcMain.on('output:ready', () => {
+    if (outputWindow && !outputWindow.isDestroyed() && lastSyncedState !== null) {
+      outputWindow.webContents.send('state:update', lastSyncedState);
+    }
+    if (controlWindow && !controlWindow.isDestroyed()) {
+      controlWindow.webContents.send('output:ready');
+    }
+  });
+
+  ipcMain.handle('sources:list-desktop', async (): Promise<DesktopSourceInfo[]> => {
+    const sources = await desktopCapturer.getSources({
+      types: ['window', 'screen'],
+      thumbnailSize: { width: 320, height: 180 },
+      fetchWindowIcons: true,
+    });
+    return sources.map((s) => ({
+      id: s.id,
+      name: s.name,
+      thumbnailDataUrl: s.thumbnail.toDataURL(),
+      appIconDataUrl: s.appIcon ? s.appIcon.toDataURL() : null,
+      kind: s.id.startsWith('screen:') ? 'screen' : 'window',
+    }));
+  });
+
+  ipcMain.handle('dialog:pick-media', async (): Promise<PickedMediaFile[]> => {
+    const parent = controlWindow && !controlWindow.isDestroyed() ? controlWindow : undefined;
+    const options: Electron.OpenDialogOptions = {
+      title: 'เลือกไฟล์วิดีโอหรือรูปภาพ',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        {
+          name: 'Media Files (Video & Image)',
+          extensions: ['mp4', 'mov', 'webm', 'mkv', 'avi', 'm4v', 'png', 'jpg', 'jpeg', 'webp', 'gif'],
+        },
+        {
+          name: 'Videos',
+          extensions: ['mp4', 'mov', 'webm', 'mkv', 'avi', 'm4v'],
+        },
+        {
+          name: 'Images',
+          extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
+        },
+      ],
+    };
+    const result = parent
+      ? await dialog.showOpenDialog(parent, options)
+      : await dialog.showOpenDialog(options);
+
+    if (result.canceled) return [];
+
+    return result.filePaths
+      .map((filePath): PickedMediaFile | null => {
+        const ext = path.extname(filePath).toLowerCase();
+        const kind = VIDEO_EXTENSIONS.has(ext)
+          ? 'video'
+          : IMAGE_EXTENSIONS.has(ext)
+          ? 'image'
+          : null;
+        if (!kind) return null;
+        return {
+          path: filePath,
+          name: path.basename(filePath),
+          kind,
+        };
+      })
+      .filter((item): item is PickedMediaFile => item !== null);
+  });
+
+  ipcMain.handle('dialog:pick-image', async (): Promise<string | null> => {
+    const parent = controlWindow && !controlWindow.isDestroyed() ? controlWindow : undefined;
+    const options: Electron.OpenDialogOptions = {
+      title: 'เลือกไฟล์โลโก้ (รูปภาพ PNG/GIF หรือ วิดีโอ WebM/MP4/MOV)',
+      properties: ['openFile'],
+      filters: [
+        {
+          name: 'Logo Media (Image & Video)',
+          extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'webm', 'mp4', 'mov', 'm4v', 'mkv'],
+        },
+        {
+          name: 'Videos (WebM Alpha, MP4, MOV)',
+          extensions: ['webm', 'mp4', 'mov', 'm4v', 'mkv'],
+        },
+        {
+          name: 'Images',
+          extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'],
+        },
+      ],
+    };
+    const result = parent
+      ? await dialog.showOpenDialog(parent, options)
+      : await dialog.showOpenDialog(options);
+    if (result.canceled || result.filePaths.length === 0) return null;
+    return result.filePaths[0];
+  });
+
+  ipcMain.handle('store:load', () => loadState());
+  ipcMain.handle('store:save', (_event, state: unknown) => {
+    saveState(state);
+  });
+}
+
+app.whenReady().then(() => {
+  registerMediaProtocol();
+  setupPermissions();
+  registerIpcHandlers();
+  createControlWindow();
+
+  screen.on('display-added', pushDisplaysChanged);
+  screen.on('display-removed', pushDisplaysChanged);
+  screen.on('display-metrics-changed', pushDisplaysChanged);
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createControlWindow();
+    }
+  });
+});
+
+app.on('before-quit', () => {
+  destroyAllBrowserSources();
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
