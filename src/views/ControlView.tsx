@@ -6,6 +6,7 @@ import type {
   PickedMediaFile,
   StudioSource,
   StudioState,
+  TimerMode,
 } from '../types/studio';
 import { createDefaultState, mergePersistedState } from '../utils/defaultState';
 import { applyMediaLoopMode, resolveMediaLoopMode } from '../utils/mediaUrl';
@@ -90,14 +91,16 @@ export const ControlView: React.FC = () => {
     return () => window.clearTimeout(saveTimer);
   }, [state, hydrated]);
 
-  // Authoritative Countdown Timer expiry detector
+  // Authoritative Countdown Timer expiry detector (only for countdown mode)
   useEffect(() => {
-    if (!state.timer.isRunning) return;
+    if ((state.timer.mode ?? 'countdown') !== 'countdown' || !state.timer.isRunning) return;
     const id = window.setInterval(() => {
       const remaining = Math.max(0, stateRef.current.timer.endTimestamp - Date.now());
       if (remaining === 0) {
         setState((prev) => {
-          if (!prev.timer.isRunning) return prev;
+          if (!prev.timer.isRunning || (prev.timer.mode ?? 'countdown') !== 'countdown') {
+            return prev;
+          }
           return {
             ...prev,
             timer: {
@@ -111,7 +114,7 @@ export const ControlView: React.FC = () => {
       }
     }, 100);
     return () => window.clearInterval(id);
-  }, [state.timer.isRunning, state.timer.endTimestamp]);
+  }, [state.timer.mode, state.timer.isRunning, state.timer.endTimestamp]);
 
   // Image slideshow auto-advance for active Media source
   const liveMediaSource = state.sources.find(
@@ -458,9 +461,48 @@ export const ControlView: React.FC = () => {
   );
 
   // Timer handlers
+  const handleTimerModeChange = (mode: TimerMode) => {
+    setState((prev) => ({
+      ...prev,
+      timer: {
+        ...prev.timer,
+        mode,
+        isRunning: false,
+        isExpired: false,
+        remainingMs: prev.timer.configuredMs,
+        endTimestamp: 0,
+        elapsedMs: 0,
+        startTimestamp: 0,
+      },
+    }));
+  };
+
+  const handleTimerToggleCountUpBlink = (countUpBlink: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      timer: {
+        ...prev.timer,
+        countUpBlink,
+      },
+    }));
+  };
+
   const handleTimerStart = () => {
     setState((prev) => {
-      if (prev.timer.isRunning || prev.timer.remainingMs <= 0) return prev;
+      if (prev.timer.isRunning) return prev;
+      if ((prev.timer.mode ?? 'countdown') === 'countup') {
+        const currentElapsed = Math.max(0, prev.timer.elapsedMs || 0);
+        return {
+          ...prev,
+          timer: {
+            ...prev.timer,
+            isRunning: true,
+            isExpired: false,
+            startTimestamp: Date.now() - currentElapsed,
+          },
+        };
+      }
+      if (prev.timer.remainingMs <= 0) return prev;
       return {
         ...prev,
         timer: {
@@ -476,6 +518,17 @@ export const ControlView: React.FC = () => {
   const handleTimerPause = () => {
     setState((prev) => {
       if (!prev.timer.isRunning) return prev;
+      if ((prev.timer.mode ?? 'countdown') === 'countup') {
+        const elapsed = Math.max(0, Date.now() - (prev.timer.startTimestamp || Date.now()));
+        return {
+          ...prev,
+          timer: {
+            ...prev.timer,
+            isRunning: false,
+            elapsedMs: elapsed,
+          },
+        };
+      }
       const remaining = Math.max(0, prev.timer.endTimestamp - Date.now());
       return {
         ...prev,
@@ -498,12 +551,40 @@ export const ControlView: React.FC = () => {
         isExpired: false,
         remainingMs: prev.timer.configuredMs,
         endTimestamp: 0,
+        elapsedMs: 0,
+        startTimestamp: 0,
       },
     }));
   };
 
   const handleTimerAdjust = (deltaMs: number) => {
     setState((prev) => {
+      if ((prev.timer.mode ?? 'countdown') === 'countup') {
+        if (prev.timer.isRunning) {
+          const currentElapsed = Math.max(
+            0,
+            Date.now() - (prev.timer.startTimestamp || Date.now())
+          );
+          const nextElapsed = Math.max(0, currentElapsed + deltaMs);
+          return {
+            ...prev,
+            timer: {
+              ...prev.timer,
+              elapsedMs: nextElapsed,
+              startTimestamp: Date.now() - nextElapsed,
+            },
+          };
+        }
+        const nextElapsed = Math.max(0, (prev.timer.elapsedMs || 0) + deltaMs);
+        return {
+          ...prev,
+          timer: {
+            ...prev.timer,
+            elapsedMs: nextElapsed,
+          },
+        };
+      }
+
       if (prev.timer.isRunning) {
         const nextEnd = prev.timer.endTimestamp + deltaMs;
         const remaining = Math.max(0, nextEnd - Date.now());
@@ -533,17 +614,29 @@ export const ControlView: React.FC = () => {
   const handleTimerSet = (minutes: number, seconds: number) => {
     const safeMin = Math.max(0, Math.min(999, Math.floor(minutes) || 0));
     const safeSec = Math.max(0, Math.min(59, Math.floor(seconds) || 0));
-    const configuredMs = (safeMin * 60 + safeSec) * 1000;
-    setState((prev) => ({
-      ...prev,
-      timer: {
-        configuredMs,
-        remainingMs: configuredMs,
-        isRunning: false,
-        isExpired: false,
-        endTimestamp: 0,
-      },
-    }));
+    const targetMs = (safeMin * 60 + safeSec) * 1000;
+    setState((prev) => {
+      if ((prev.timer.mode ?? 'countdown') === 'countup') {
+        return {
+          ...prev,
+          timer: {
+            ...prev.timer,
+            countUpLimitMs: targetMs,
+          },
+        };
+      }
+      return {
+        ...prev,
+        timer: {
+          ...prev.timer,
+          configuredMs: targetMs,
+          remainingMs: targetMs,
+          isRunning: false,
+          isExpired: false,
+          endTimestamp: 0,
+        },
+      };
+    });
   };
 
   const filteredSources = useMemo(() => {
@@ -718,6 +811,8 @@ export const ControlView: React.FC = () => {
               onTimerReset={handleTimerReset}
               onTimerAdjust={handleTimerAdjust}
               onTimerSet={handleTimerSet}
+              onTimerModeChange={handleTimerModeChange}
+              onTimerToggleCountUpBlink={handleTimerToggleCountUpBlink}
               onUpdateOverlays={(updater: (prev: OverlayState) => OverlayState) =>
                 setState((prev) => ({ ...prev, overlays: updater(prev.overlays) }))
               }

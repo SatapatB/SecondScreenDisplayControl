@@ -29,8 +29,13 @@ export function createDefaultState(): StudioState {
     masterVolume: 1,
     selectedDisplayId: null,
     timer: {
+      mode: 'countdown',
       configuredMs: defaultConfiguredMs,
       remainingMs: defaultConfiguredMs,
+      elapsedMs: 0,
+      startTimestamp: 0,
+      countUpLimitMs: defaultConfiguredMs,
+      countUpBlink: false,
       isRunning: false,
       isExpired: false,
       endTimestamp: 0,
@@ -96,11 +101,18 @@ export function mergePersistedState(raw: Partial<StudioState> | null | undefined
     ...(raw.timer ?? {}),
   };
   if (mergedTimer.isRunning) {
-    const remaining = Math.max(0, mergedTimer.endTimestamp - Date.now());
-    mergedTimer.remainingMs = remaining;
-    if (remaining === 0) {
-      mergedTimer.isRunning = false;
-      mergedTimer.isExpired = true;
+    if (mergedTimer.mode === 'countup') {
+      mergedTimer.elapsedMs = Math.max(
+        0,
+        Date.now() - (mergedTimer.startTimestamp || Date.now())
+      );
+    } else {
+      const remaining = Math.max(0, mergedTimer.endTimestamp - Date.now());
+      mergedTimer.remainingMs = remaining;
+      if (remaining === 0) {
+        mergedTimer.isRunning = false;
+        mergedTimer.isExpired = true;
+      }
     }
   }
 

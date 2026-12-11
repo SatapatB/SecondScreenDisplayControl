@@ -49,9 +49,16 @@ export interface StudioSource {
   };
 }
 
+export type TimerMode = 'countdown' | 'countup';
+
 export interface TimerState {
+  mode?: TimerMode;
   configuredMs: number;
   remainingMs: number;
+  elapsedMs?: number;
+  startTimestamp?: number;
+  countUpLimitMs?: number;
+  countUpBlink?: boolean;
   isRunning: boolean;
   isExpired: boolean;
   endTimestamp: number;

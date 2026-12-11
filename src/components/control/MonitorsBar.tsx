@@ -95,7 +95,16 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
     if (!timer.isRunning) return;
     const id = window.setInterval(() => setNow(Date.now()), 100);
     return () => window.clearInterval(id);
-  }, [timer.isRunning, timer.endTimestamp, timer.remainingMs]);
+  }, [
+    timer.mode,
+    timer.isRunning,
+    timer.endTimestamp,
+    timer.remainingMs,
+    timer.startTimestamp,
+    timer.elapsedMs,
+    timer.countUpLimitMs,
+    timer.countUpBlink,
+  ]);
 
   const timerDisplay = computeTimerDisplay(timer, now);
   const displayPercent = masterMuted ? 0 : Math.round(masterVolume * 100);
@@ -382,8 +391,8 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
             <button
               type="button"
               onClick={timer.isRunning ? onTimerPause : onTimerStart}
-              disabled={!timer.isRunning && timerDisplay.remainingMs <= 0}
-              aria-label={timer.isRunning ? 'หยุดตัวจับเวลาชั่วคราว' : 'เริ่มนับถอยหลัง'}
+              disabled={!timer.isRunning && !timerDisplay.canStart}
+              aria-label={timer.isRunning ? 'หยุดตัวจับเวลาชั่วคราว' : 'เริ่มจับเวลา'}
               className="bento-focus flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1e24] py-1.5 text-[11px] font-medium text-zinc-100 transition duration-150 ease-out hover:bg-[#252830] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {timer.isRunning ? (

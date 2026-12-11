@@ -29,7 +29,16 @@ export const TimerDisplay: React.FC<TimerDisplayProps> = ({
       setNow(Date.now());
     }, 100);
     return () => window.clearInterval(id);
-  }, [timer.isRunning, timer.endTimestamp, timer.remainingMs]);
+  }, [
+    timer.mode,
+    timer.isRunning,
+    timer.endTimestamp,
+    timer.remainingMs,
+    timer.startTimestamp,
+    timer.elapsedMs,
+    timer.countUpLimitMs,
+    timer.countUpBlink,
+  ]);
 
   const computed = computeTimerDisplay(timer, now);
 

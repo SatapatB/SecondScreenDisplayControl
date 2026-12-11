@@ -22,9 +22,10 @@ import type {
   CornerPosition,
   OverlayState,
   StudioSource,
+  TimerMode,
   TimerState,
 } from '../../types/studio';
-import { computeTimerDisplay } from '../../utils/timerMath';
+import { computeTimerDisplay, formatMmSs } from '../../utils/timerMath';
 import { applyMediaLoopMode, resolveMediaLoopMode } from '../../utils/mediaUrl';
 
 type InspectorTab = 'source' | 'timer' | 'overlays';
@@ -46,6 +47,8 @@ interface InspectorPanelProps {
   onTimerReset: () => void;
   onTimerAdjust: (deltaMs: number) => void;
   onTimerSet: (minutes: number, seconds: number) => void;
+  onTimerModeChange: (mode: TimerMode) => void;
+  onTimerToggleCountUpBlink: (enabled: boolean) => void;
   onUpdateOverlays: (updater: (prev: OverlayState) => OverlayState) => void;
 }
 
@@ -73,24 +76,44 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onTimerReset,
   onTimerAdjust,
   onTimerSet,
+  onTimerModeChange,
+  onTimerToggleCountUpBlink,
   onUpdateOverlays,
 }) => {
+  const timerMode: TimerMode = timer.mode === 'countup' ? 'countup' : 'countdown';
+  const activeTimeConfigMs =
+    timerMode === 'countup' ? timer.countUpLimitMs ?? 10 * 60 * 1000 : timer.configuredMs;
+
   const [tab, setTab] = useState<InspectorTab>('source');
   const [minInput, setMinInput] = useState(() =>
-    Math.floor(timer.configuredMs / 60000)
+    Math.floor(activeTimeConfigMs / 60000)
   );
   const [secInput, setSecInput] = useState(() =>
-    Math.floor((timer.configuredMs % 60000) / 1000)
+    Math.floor((activeTimeConfigMs % 60000) / 1000)
   );
   const [now, setNow] = useState(() => Date.now());
   const [urlDraft, setUrlDraft] = useState('');
+
+  useEffect(() => {
+    setMinInput(Math.floor(activeTimeConfigMs / 60000));
+    setSecInput(Math.floor((activeTimeConfigMs % 60000) / 1000));
+  }, [timerMode, activeTimeConfigMs]);
 
   useEffect(() => {
     setNow(Date.now());
     if (!timer.isRunning) return;
     const id = window.setInterval(() => setNow(Date.now()), 100);
     return () => window.clearInterval(id);
-  }, [timer.isRunning, timer.endTimestamp, timer.remainingMs]);
+  }, [
+    timer.mode,
+    timer.isRunning,
+    timer.endTimestamp,
+    timer.remainingMs,
+    timer.startTimestamp,
+    timer.elapsedMs,
+    timer.countUpLimitMs,
+    timer.countUpBlink,
+  ]);
 
   useEffect(() => {
     if (selectedSource?.type === 'browser') {
@@ -432,10 +455,42 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           )
         ) : null}
 
-        {/* TAB 2: COUNTDOWN TIMER */}
+        {/* TAB 2: COUNTDOWN / COUNT-UP TIMER */}
         {tab === 'timer' ? (
           <div className="divide-y divide-white/[0.07]">
             <div className="py-3.5 text-center">
+              {/* Mode Switcher */}
+              <div
+                role="group"
+                aria-label="รูปแบบการจับเวลา"
+                className="mb-3 grid grid-cols-2 rounded-xl border border-white/[0.06] bg-[#0f1014] p-1"
+              >
+                <button
+                  type="button"
+                  aria-pressed={timerMode === 'countdown'}
+                  onClick={() => onTimerModeChange('countdown')}
+                  className={`bento-focus cursor-pointer rounded-lg py-1.5 text-xs font-medium transition duration-150 ease-out ${
+                    timerMode === 'countdown'
+                      ? 'bg-[#252830] text-white'
+                      : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  นับถอยหลัง
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={timerMode === 'countup'}
+                  onClick={() => onTimerModeChange('countup')}
+                  className={`bento-focus cursor-pointer rounded-lg py-1.5 text-xs font-medium transition duration-150 ease-out ${
+                    timerMode === 'countup'
+                      ? 'bg-[#252830] text-white'
+                      : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  เริ่ม 00:00 (เดินหน้า)
+                </button>
+              </div>
+
               <div
                 className={`text-4xl font-semibold leading-none tabular-nums ${
                   timerDisplay.blink ? 'led-blink' : ''
@@ -446,6 +501,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
               <div className="mt-1.5 text-xs text-zinc-400">
                 {timerDisplay.statusLabel}
+                {timerMode === 'countup'
+                  ? ` • แดงเมื่อเกิน ${formatMmSs(timer.countUpLimitMs ?? 10 * 60 * 1000)}`
+                  : ''}
               </div>
 
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -489,7 +547,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
-                  disabled={timer.isRunning || timerDisplay.remainingMs <= 0}
+                  disabled={!timerDisplay.canStart}
                   onClick={onTimerStart}
                   className="bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#1f8a5b] py-2 text-xs font-semibold text-white transition duration-150 ease-out hover:bg-[#259d68] disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -535,7 +593,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
 
             <div className="space-y-2.5 py-3.5">
-              <div className="text-xs font-semibold text-zinc-200">ตั้งเวลา &amp; Preset</div>
+              <div className="text-xs font-semibold text-zinc-200">
+                {timerMode === 'countup' ? 'เตือนสีแดงเมื่อเกิน & Preset' : 'ตั้งเวลา & Preset'}
+              </div>
               <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <label htmlFor="timer-min" className="mb-1 block text-[11px] text-zinc-400">
@@ -570,7 +630,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   onClick={() => onTimerSet(minInput, secInput)}
                   className="bento-focus cursor-pointer rounded-xl bg-[#3b6fd8] px-3.5 py-2 text-xs font-semibold text-white transition duration-150 ease-out hover:bg-[#4a7de3]"
                 >
-                  ตั้งเวลา
+                  {timerMode === 'countup' ? 'ตั้งค่า' : 'ตั้งเวลา'}
                 </button>
               </div>
               <div className="grid grid-cols-4 gap-1.5">
@@ -589,6 +649,17 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   </button>
                 ))}
               </div>
+              {timerMode === 'countup' ? (
+                <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(timer.countUpBlink)}
+                    onChange={(e) => onTimerToggleCountUpBlink(e.target.checked)}
+                    className="bento-focus h-3.5 w-3.5 cursor-pointer accent-[#c93737]"
+                  />
+                  <span>กะพริบเตือนเมื่อเกินเวลาที่กำหนด</span>
+                </label>
+              ) : null}
             </div>
           </div>
         ) : null}
