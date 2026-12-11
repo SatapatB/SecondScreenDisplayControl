@@ -35,7 +35,7 @@ jobs:
         run: npm run typecheck
 
       - name: Build Windows Portable and Setup EXE
-        run: npm run build:win
+        run: npm run build:win -- --publish never
 
       - name: Publish EXE artifacts to GitHub Release
         shell: pwsh
