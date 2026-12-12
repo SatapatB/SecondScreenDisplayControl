@@ -1,4 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { RemoteCommand, RemoteNetworkUrl, RemoteStatus } from './remoteServer';
+
+export type { RemoteCommand, RemoteNetworkUrl, RemoteStatus };
 
 export interface DisplayInfo {
   id: number;
@@ -114,6 +117,31 @@ const api = {
     ipcRenderer.invoke('browser:destroy', sourceId),
 
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
+
+  getRemoteStatus: (): Promise<RemoteStatus> => ipcRenderer.invoke('remote:status'),
+
+  startRemoteServer: (port?: number): Promise<RemoteStatus> =>
+    ipcRenderer.invoke('remote:start', port),
+
+  stopRemoteServer: (): Promise<RemoteStatus> => ipcRenderer.invoke('remote:stop'),
+
+  regenerateRemotePin: (): Promise<RemoteStatus> =>
+    ipcRenderer.invoke('remote:regenerate-pin'),
+
+  setRemoteRequirePin: (requirePin: boolean): Promise<RemoteStatus> =>
+    ipcRenderer.invoke('remote:set-require-pin', requirePin),
+
+  onRemoteStatusChanged: (cb: (status: RemoteStatus) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, status: RemoteStatus) => cb(status);
+    ipcRenderer.on('remote:status-changed', handler);
+    return () => ipcRenderer.removeListener('remote:status-changed', handler);
+  },
+
+  onRemoteCommand: (cb: (cmd: RemoteCommand) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, cmd: RemoteCommand) => cb(cmd);
+    ipcRenderer.on('remote:command', handler);
+    return () => ipcRenderer.removeListener('remote:command', handler);
+  },
 };
 
 contextBridge.exposeInMainWorld('ledApi', api);

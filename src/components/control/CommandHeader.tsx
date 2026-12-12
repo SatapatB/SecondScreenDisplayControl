@@ -1,6 +1,6 @@
 import React from 'react';
-import { Monitor, Plus, RefreshCw, Tv } from 'lucide-react';
-import type { DisplayInfo, ScalingMode } from '../../types/studio';
+import { Monitor, Plus, RefreshCw, Smartphone, Tv } from 'lucide-react';
+import type { DisplayInfo, RemoteStatus, ScalingMode } from '../../types/studio';
 
 export type CategoryFilter = 'all' | 'media' | 'live' | 'browser' | 'timer';
 
@@ -10,11 +10,13 @@ interface CommandHeaderProps {
   selectedDisplayId: number | null;
   scaling: ScalingMode;
   studioMode: boolean;
+  remoteStatus: RemoteStatus;
   onSelectCategory: (cat: CategoryFilter) => void;
   onSelectDisplay: (id: number) => void;
   onRefreshDisplays: () => void;
   onChangeScaling: (scaling: ScalingMode) => void;
   onToggleStudioMode: () => void;
+  onOpenRemoteModal: () => void;
   onOpenAddModal: () => void;
 }
 
@@ -38,11 +40,13 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
   selectedDisplayId,
   scaling,
   studioMode,
+  remoteStatus,
   onSelectCategory,
   onSelectDisplay,
   onRefreshDisplays,
   onChangeScaling,
   onToggleStudioMode,
+  onOpenRemoteModal,
   onOpenAddModal,
 }) => {
   return (
@@ -57,7 +61,7 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
             <span className="text-sm font-semibold tracking-tight text-zinc-100">
               LED Studio
             </span>
-            <span className="text-[11px] font-medium text-zinc-500">v1.0.5</span>
+            <span className="text-[11px] font-medium text-zinc-500">v1.0.6</span>
           </div>
         </div>
 
@@ -178,6 +182,32 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
             <span>Studio</span>
           </button>
         </div>
+
+        {/* Mobile Remote Control Trigger */}
+        <button
+          type="button"
+          onClick={onOpenRemoteModal}
+          title="ควบคุมผ่านมือถือ (QR Code)"
+          className={`bento-focus flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition duration-150 ease-out ${
+            remoteStatus.running
+              ? 'border-emerald-500/30 bg-[#121f1a] text-emerald-100 hover:bg-[#192c25]'
+              : 'border-white/[0.07] bg-[#141519] text-zinc-200 hover:bg-[#252830]'
+          }`}
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              remoteStatus.running ? 'bg-[#249a68]' : 'bg-zinc-500'
+            }`}
+            aria-hidden="true"
+          />
+          <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>
+            รีโมท
+            {remoteStatus.running && remoteStatus.clientCount > 0
+              ? ` (${remoteStatus.clientCount})`
+              : ''}
+          </span>
+        </button>
 
         {/* Add Source Primary CTA */}
         <button

@@ -1,6 +1,6 @@
 {
   "name": "led-screen-studio",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "LED Screen Studio - Dual-display HDMI LED controller with OBS-style Multiview, DSK Overlays, and Countdown Timer",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -14,10 +14,12 @@
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

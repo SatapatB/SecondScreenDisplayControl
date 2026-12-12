@@ -146,6 +146,49 @@ export interface PickedMediaFile {
   kind: 'video' | 'image';
 }
 
+export interface RemoteNetworkUrl {
+  name: string;
+  address: string;
+  url: string;
+  qrDataUrl: string;
+}
+
+export interface RemoteStatus {
+  running: boolean;
+  port: number;
+  pin: string;
+  requirePin: boolean;
+  urls: RemoteNetworkUrl[];
+  clientCount: number;
+  error: string | null;
+}
+
+export type RemoteCommand =
+  | { type: 'activateSource'; sourceId: string }
+  | { type: 'take' }
+  | { type: 'toggleBlackout' }
+  | { type: 'toggleFreeze' }
+  | { type: 'toggleStudioMode' }
+  | { type: 'setTransitionType'; transitionType: TransitionType }
+  | { type: 'toggleOutput' }
+  | { type: 'setMasterVolume'; volume: number }
+  | { type: 'toggleMasterMute' }
+  | { type: 'mediaTogglePlay'; sourceId: string }
+  | { type: 'mediaPrev'; sourceId: string }
+  | { type: 'mediaNext'; sourceId: string }
+  | { type: 'mediaCycleLoop'; sourceId: string }
+  | { type: 'mediaSelectIndex'; sourceId: string; index: number }
+  | { type: 'timerStart' }
+  | { type: 'timerPause' }
+  | { type: 'timerReset' }
+  | { type: 'timerAdjust'; deltaMs: number }
+  | { type: 'timerSetMode'; mode: TimerMode }
+  | { type: 'timerSetTime'; minutes: number; seconds: number }
+  | { type: 'timerToggleCountUpBlink'; enabled: boolean }
+  | { type: 'overlayToggle'; key: 'ticker' | 'clock' | 'logo' | 'timerPip' }
+  | { type: 'overlayTickerText'; text: string }
+  | { type: 'overlayTimerPipScale'; scale: number };
+
 export interface LedApi {
   getDisplays: () => Promise<DisplayInfo[]>;
   onDisplaysChanged: (cb: (displays: DisplayInfo[]) => void) => () => void;
@@ -176,6 +219,13 @@ export interface LedApi {
   setBrowserZoom: (sourceId: string, zoomFactor: number) => Promise<void>;
   destroyBrowserSource: (sourceId: string) => Promise<void>;
   getPathForFile: (file: File) => string;
+  getRemoteStatus: () => Promise<RemoteStatus>;
+  startRemoteServer: (port?: number) => Promise<RemoteStatus>;
+  stopRemoteServer: () => Promise<RemoteStatus>;
+  regenerateRemotePin: () => Promise<RemoteStatus>;
+  setRemoteRequirePin: (requirePin: boolean) => Promise<RemoteStatus>;
+  onRemoteStatusChanged: (cb: (status: RemoteStatus) => void) => () => void;
+  onRemoteCommand: (cb: (cmd: RemoteCommand) => void) => () => void;
 }
 
 declare global {

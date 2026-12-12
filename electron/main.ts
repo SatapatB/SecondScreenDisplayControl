@@ -25,6 +25,15 @@ import {
   syncBrowserAudio,
 } from './browserManager';
 import type { DesktopSourceInfo, DisplayInfo, OutputStatus, PickedMediaFile } from './preload';
+import {
+  broadcastRemoteState,
+  configureRemoteServer,
+  getRemoteStatus,
+  regenerateRemotePin,
+  setRemoteRequirePin,
+  startRemoteServer,
+  stopRemoteServer,
+} from './remoteServer';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -108,15 +117,57 @@ function getOutputStatus(): OutputStatus {
 }
 
 function notifyOutputStatus(): void {
+  const status = getOutputStatus();
   if (controlWindow && !controlWindow.isDestroyed()) {
-    controlWindow.webContents.send('output:status-changed', getOutputStatus());
+    controlWindow.webContents.send('output:status-changed', status);
   }
+  broadcastRemoteState(lastSyncedState, status);
 }
 
 function pushDisplaysChanged(): void {
   if (controlWindow && !controlWindow.isDestroyed()) {
     controlWindow.webContents.send('displays:changed', mapDisplays());
   }
+}
+
+async function captureProgramPreviewJpeg(): Promise<Buffer | null> {
+  try {
+    if (outputWindow && !outputWindow.isDestroyed() && outputWindow.isVisible()) {
+      const image = await outputWindow.webContents.capturePage();
+      if (image.isEmpty()) return null;
+      const size = image.getSize();
+      const resized =
+        size.width > 640 ? image.resize({ width: 640, quality: 'good' }) : image;
+      return resized.toJPEG(68);
+    }
+
+    if (controlWindow && !controlWindow.isDestroyed() && !controlWindow.isMinimized()) {
+      const rect = (await controlWindow.webContents.executeJavaScript(`
+        (() => {
+          const el = document.querySelector('[data-program-stage="true"]');
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return {
+            x: Math.max(0, Math.round(r.left)),
+            y: Math.max(0, Math.round(r.top)),
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+          };
+        })()
+      `)) as { x: number; y: number; width: number; height: number } | null;
+
+      if (!rect || rect.width < 20 || rect.height < 20) return null;
+      const image = await controlWindow.webContents.capturePage(rect);
+      if (image.isEmpty()) return null;
+      const size = image.getSize();
+      const resized =
+        size.width > 640 ? image.resize({ width: 640, quality: 'good' }) : image;
+      return resized.toJPEG(70);
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 function createControlWindow(): void {
@@ -145,6 +196,7 @@ function createControlWindow(): void {
     }
     outputWindow = null;
     destroyAllBrowserSources();
+    void stopRemoteServer();
     app.quit();
   });
 }
@@ -288,6 +340,7 @@ function registerIpcHandlers(): void {
     if (outputWindow && !outputWindow.isDestroyed()) {
       outputWindow.webContents.send('state:update', state);
     }
+    broadcastRemoteState(state, getOutputStatus());
 
     if (state && typeof state === 'object') {
       const s = state as {
@@ -451,11 +504,34 @@ function registerIpcHandlers(): void {
   ipcMain.handle('store:save', (_event, state: unknown) => {
     saveState(state);
   });
+
+  ipcMain.handle('remote:status', () => getRemoteStatus());
+  ipcMain.handle('remote:start', (_event, port?: number) => startRemoteServer(port));
+  ipcMain.handle('remote:stop', () => stopRemoteServer());
+  ipcMain.handle('remote:regenerate-pin', () => regenerateRemotePin());
+  ipcMain.handle('remote:set-require-pin', (_event, requirePin: boolean) =>
+    setRemoteRequirePin(requirePin)
+  );
 }
 
 app.whenReady().then(() => {
   registerMediaProtocol();
   setupPermissions();
+  configureRemoteServer({
+    onCommand: (cmd) => {
+      if (controlWindow && !controlWindow.isDestroyed()) {
+        controlWindow.webContents.send('remote:command', cmd);
+      }
+    },
+    onStatusChange: (status) => {
+      if (controlWindow && !controlWindow.isDestroyed()) {
+        controlWindow.webContents.send('remote:status-changed', status);
+      }
+    },
+    capturePreview: captureProgramPreviewJpeg,
+    getOutputStatus,
+    getLatestState: () => lastSyncedState,
+  });
   registerIpcHandlers();
   createControlWindow();
 
@@ -472,6 +548,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   destroyAllBrowserSources();
+  void stopRemoteServer();
 });
 
 app.on('window-all-closed', () => {

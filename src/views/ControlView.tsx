@@ -4,6 +4,8 @@ import type {
   OutputStatus,
   OverlayState,
   PickedMediaFile,
+  RemoteCommand,
+  RemoteStatus,
   StudioSource,
   StudioState,
   TimerMode,
@@ -15,6 +17,17 @@ import { MonitorsBar } from '../components/control/MonitorsBar';
 import { MultiviewGrid } from '../components/control/MultiviewGrid';
 import { InspectorPanel } from '../components/control/InspectorPanel';
 import { AddEditSourceModal } from '../components/control/AddEditSourceModal';
+import { RemoteControlModal } from '../components/control/RemoteControlModal';
+
+const INITIAL_REMOTE_STATUS: RemoteStatus = {
+  running: false,
+  port: 3456,
+  pin: '0000',
+  requirePin: true,
+  urls: [],
+  clientCount: 0,
+  error: null,
+};
 
 export const ControlView: React.FC = () => {
   const [state, setState] = useState<StudioState>(() => createDefaultState());
@@ -25,6 +38,8 @@ export const ControlView: React.FC = () => {
     displayId: null,
   });
   const [modalOpen, setModalOpen] = useState(false);
+  const [remoteModalOpen, setRemoteModalOpen] = useState(false);
+  const [remoteStatus, setRemoteStatus] = useState<RemoteStatus>(INITIAL_REMOTE_STATUS);
   const [editingSource, setEditingSource] = useState<StudioSource | null>(null);
   const [refreshNonceMap, setRefreshNonceMap] = useState<Record<string, number>>({});
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
@@ -32,20 +47,24 @@ export const ControlView: React.FC = () => {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+  const outputStatusRef = useRef(outputStatus);
+  outputStatusRef.current = outputStatus;
 
   // Initial load: displays, output status, persisted state
   useEffect(() => {
     let mounted = true;
     const init = async () => {
-      const [loadedDisplays, status, saved] = await Promise.all([
+      const [loadedDisplays, status, saved, initialRemote] = await Promise.all([
         window.ledApi.getDisplays(),
         window.ledApi.getOutputStatus(),
         window.ledApi.loadPersistedState(),
+        window.ledApi.getRemoteStatus(),
       ]);
       if (!mounted) return;
 
       setDisplays(loadedDisplays);
       setOutputStatus(status);
+      setRemoteStatus(initialRemote);
 
       const merged = mergePersistedState(saved);
       const validDisplayIds = new Set(loadedDisplays.map((d) => d.id));
@@ -70,12 +89,16 @@ export const ControlView: React.FC = () => {
     const unsubReady = window.ledApi.onOutputReady(() => {
       window.ledApi.syncStateToOutput(stateRef.current);
     });
+    const unsubRemoteStatus = window.ledApi.onRemoteStatusChanged((nextRemote) => {
+      setRemoteStatus(nextRemote);
+    });
 
     return () => {
       mounted = false;
       unsubDisplays();
       unsubStatus();
       unsubReady();
+      unsubRemoteStatus();
     };
   }, []);
 
@@ -238,7 +261,7 @@ export const ControlView: React.FC = () => {
   // Keyboard shortcuts: 1-9, Space (TAKE), B (Blackout), F (Freeze)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (modalOpen) return;
+      if (modalOpen || remoteModalOpen) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toUpperCase() ?? '';
       if (
@@ -273,7 +296,7 @@ export const ControlView: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalOpen, handleActivateSource, handleTake, handleToggleBlackout, handleToggleFreeze]);
+  }, [modalOpen, remoteModalOpen, handleActivateSource, handleTake, handleToggleBlackout, handleToggleFreeze]);
 
   const handleSelectDisplay = async (displayId: number) => {
     setState((prev) => ({ ...prev, selectedDisplayId: displayId }));
@@ -611,7 +634,7 @@ export const ControlView: React.FC = () => {
     });
   };
 
-  const handleTimerSet = (minutes: number, seconds: number) => {
+  const handleTimerSet = useCallback((minutes: number, seconds: number) => {
     const safeMin = Math.max(0, Math.min(999, Math.floor(minutes) || 0));
     const safeSec = Math.max(0, Math.min(59, Math.floor(seconds) || 0));
     const targetMs = (safeMin * 60 + safeSec) * 1000;
@@ -637,7 +660,193 @@ export const ControlView: React.FC = () => {
         },
       };
     });
-  };
+  }, []);
+
+  // Subscribe to Mobile Remote Commands
+  useEffect(() => {
+    const unsub = window.ledApi.onRemoteCommand((cmd: RemoteCommand) => {
+      switch (cmd.type) {
+        case 'activateSource':
+          handleActivateSource(cmd.sourceId);
+          break;
+        case 'take':
+          handleTake();
+          break;
+        case 'toggleBlackout':
+          handleToggleBlackout();
+          break;
+        case 'toggleFreeze':
+          handleToggleFreeze();
+          break;
+        case 'toggleStudioMode':
+          setState((prev) => ({ ...prev, studioMode: !prev.studioMode }));
+          break;
+        case 'setTransitionType':
+          setState((prev) => ({ ...prev, transitionType: cmd.transitionType }));
+          break;
+        case 'toggleOutput':
+          if (outputStatusRef.current.open) {
+            void window.ledApi.closeOutput();
+          } else {
+            void window.ledApi.openOutput(stateRef.current.selectedDisplayId ?? undefined);
+          }
+          break;
+        case 'setMasterVolume': {
+          const vol = Math.max(0, Math.min(1, Number(cmd.volume) || 0));
+          setState((prev) => ({
+            ...prev,
+            masterVolume: vol,
+            masterMuted: vol === 0,
+          }));
+          break;
+        }
+        case 'toggleMasterMute':
+          setState((prev) => ({ ...prev, masterMuted: !prev.masterMuted }));
+          break;
+        case 'mediaTogglePlay':
+          setState((prev) => ({
+            ...prev,
+            sources: prev.sources.map((s) =>
+              s.id === cmd.sourceId && s.media
+                ? { ...s, media: { ...s.media, isPlaying: !s.media.isPlaying } }
+                : s
+            ),
+          }));
+          break;
+        case 'mediaPrev':
+          setState((prev) => ({
+            ...prev,
+            sources: prev.sources.map((s) => {
+              if (s.id !== cmd.sourceId || !s.media || s.media.items.length === 0) return s;
+              const total = s.media.items.length;
+              return {
+                ...s,
+                media: {
+                  ...s.media,
+                  currentIndex: (s.media.currentIndex - 1 + total) % total,
+                  isPlaying: true,
+                },
+              };
+            }),
+          }));
+          break;
+        case 'mediaNext':
+          setState((prev) => ({
+            ...prev,
+            sources: prev.sources.map((s) => {
+              if (s.id !== cmd.sourceId || !s.media || s.media.items.length === 0) return s;
+              const total = s.media.items.length;
+              return {
+                ...s,
+                media: {
+                  ...s.media,
+                  currentIndex: (s.media.currentIndex + 1) % total,
+                  isPlaying: true,
+                },
+              };
+            }),
+          }));
+          break;
+        case 'mediaCycleLoop':
+          setState((prev) => ({
+            ...prev,
+            sources: prev.sources.map((s) => {
+              if (s.id !== cmd.sourceId || !s.media) return s;
+              const current = resolveMediaLoopMode(s.media);
+              const next =
+                s.media.items.length <= 1
+                  ? current === 'off'
+                    ? 'one'
+                    : 'off'
+                  : current === 'all'
+                  ? 'one'
+                  : current === 'one'
+                  ? 'off'
+                  : 'all';
+              return { ...s, media: applyMediaLoopMode(s.media, next) };
+            }),
+          }));
+          break;
+        case 'mediaSelectIndex':
+          setState((prev) => ({
+            ...prev,
+            sources: prev.sources.map((s) => {
+              if (s.id !== cmd.sourceId || !s.media || s.media.items.length === 0) return s;
+              const clamped = Math.max(0, Math.min(s.media.items.length - 1, cmd.index));
+              return {
+                ...s,
+                media: { ...s.media, currentIndex: clamped, isPlaying: true },
+              };
+            }),
+          }));
+          break;
+        case 'timerStart':
+          handleTimerStart();
+          break;
+        case 'timerPause':
+          handleTimerPause();
+          break;
+        case 'timerReset':
+          handleTimerReset();
+          break;
+        case 'timerAdjust':
+          handleTimerAdjust(cmd.deltaMs);
+          break;
+        case 'timerSetMode':
+          handleTimerModeChange(cmd.mode);
+          break;
+        case 'timerSetTime':
+          handleTimerSet(cmd.minutes, cmd.seconds);
+          break;
+        case 'timerToggleCountUpBlink':
+          handleTimerToggleCountUpBlink(cmd.enabled);
+          break;
+        case 'overlayToggle':
+          setState((prev) => ({
+            ...prev,
+            overlays: {
+              ...prev.overlays,
+              [cmd.key]: {
+                ...prev.overlays[cmd.key],
+                enabled: !prev.overlays[cmd.key].enabled,
+              },
+            },
+          }));
+          break;
+        case 'overlayTickerText':
+          setState((prev) => ({
+            ...prev,
+            overlays: {
+              ...prev.overlays,
+              ticker: {
+                ...prev.overlays.ticker,
+                text: cmd.text,
+              },
+            },
+          }));
+          break;
+        case 'overlayTimerPipScale':
+          setState((prev) => ({
+            ...prev,
+            overlays: {
+              ...prev.overlays,
+              timerPip: {
+                ...prev.overlays.timerPip,
+                scale: Math.max(0.5, Math.min(3, Number(cmd.scale) || 1)),
+              },
+            },
+          }));
+          break;
+      }
+    });
+    return unsub;
+  }, [
+    handleActivateSource,
+    handleTake,
+    handleToggleBlackout,
+    handleToggleFreeze,
+    handleTimerSet,
+  ]);
 
   const filteredSources = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -668,6 +877,7 @@ export const ControlView: React.FC = () => {
         selectedDisplayId={state.selectedDisplayId}
         scaling={state.scaling}
         studioMode={state.studioMode}
+        remoteStatus={remoteStatus}
         onSelectCategory={setCategoryFilter}
         onSelectDisplay={(id) => void handleSelectDisplay(id)}
         onRefreshDisplays={() => void handleRefreshDisplays()}
@@ -675,6 +885,7 @@ export const ControlView: React.FC = () => {
         onToggleStudioMode={() =>
           setState((prev) => ({ ...prev, studioMode: !prev.studioMode }))
         }
+        onOpenRemoteModal={() => setRemoteModalOpen(true)}
         onOpenAddModal={() => {
           setEditingSource(null);
           setModalOpen(true);
@@ -845,6 +1056,28 @@ export const ControlView: React.FC = () => {
         editingSource={editingSource}
         onClose={() => setModalOpen(false)}
         onSave={handleSaveSource}
+      />
+
+      <RemoteControlModal
+        isOpen={remoteModalOpen}
+        remoteStatus={remoteStatus}
+        onClose={() => setRemoteModalOpen(false)}
+        onStartServer={async () => {
+          const next = await window.ledApi.startRemoteServer();
+          setRemoteStatus(next);
+        }}
+        onStopServer={async () => {
+          const next = await window.ledApi.stopRemoteServer();
+          setRemoteStatus(next);
+        }}
+        onRegeneratePin={async () => {
+          const next = await window.ledApi.regenerateRemotePin();
+          setRemoteStatus(next);
+        }}
+        onToggleRequirePin={async (requirePin) => {
+          const next = await window.ledApi.setRemoteRequirePin(requirePin);
+          setRemoteStatus(next);
+        }}
       />
     </div>
   );

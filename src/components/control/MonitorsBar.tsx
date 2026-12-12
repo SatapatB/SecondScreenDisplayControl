@@ -316,7 +316,10 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
                   {liveSource?.name ?? 'ยังไม่เลือก'}
                 </span>
               </div>
-              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[#c93737]/60 bg-black">
+              <div
+                data-program-stage="true"
+                className="relative aspect-video w-full overflow-hidden rounded-xl border border-[#c93737]/60 bg-black"
+              >
                 <StageCanvas
                   source={liveSource}
                   role="monitor"
@@ -346,7 +349,10 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
                 : 'max-w-[520px]'
             }`}
           >
-            <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[#c93737]/55 bg-black">
+            <div
+              data-program-stage="true"
+              className="relative aspect-video w-full overflow-hidden rounded-xl border border-[#c93737]/55 bg-black"
+            >
               <StageCanvas
                 source={liveSource}
                 role="monitor"
