@@ -1,6 +1,6 @@
 {
   "name": "led-screen-studio",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "LED Screen Studio - Dual-display HDMI LED controller with OBS-style Multiview, DSK Overlays, and Countdown Timer",
   "main": "dist-electron/main.js",
   "scripts": {

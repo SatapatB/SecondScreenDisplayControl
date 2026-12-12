@@ -17,10 +17,78 @@ function buildDesktopConstraints(sourceId: string): MediaStreamConstraints {
         chromeMediaSourceId: sourceId,
         maxWidth: 1920,
         maxHeight: 1080,
-        maxFrameRate: 60,
+        maxFrameRate: 30,
       },
     },
   } as unknown as MediaStreamConstraints;
+}
+
+function formatCameraError(err: unknown): Error {
+  const name = err instanceof Error ? err.name : '';
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return new Error('อุปกรณ์กำลังถูกใช้งานโดยโปรแกรมอื่น หรือไม่รองรับการเปิดพร้อมกัน');
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return new Error('ไม่พบอุปกรณ์ หรือการ์ดไม่รองรับรูปแบบสัญญาณนี้');
+  }
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return new Error('ไม่ได้รับอนุญาตให้เข้าถึงอุปกรณ์ภาพ');
+  }
+  if (err instanceof Error && err.message) {
+    return err;
+  }
+  return new Error('ไม่สามารถเชื่อมต่ออุปกรณ์กล้องหรือการ์ดจับภาพได้');
+}
+
+async function acquireCameraStream(
+  targetId: string,
+  fallbackLabel?: string
+): Promise<MediaStream> {
+  if (!targetId) {
+    throw new Error('ยังไม่ได้เลือกอุปกรณ์กล้องหรือการ์ดจับภาพ');
+  }
+
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: {
+        deviceId: { exact: targetId },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
+      audio: false,
+    });
+  } catch {
+    // Fallback without HD resolution constraints for SD/analog capture cards
+  }
+
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { deviceId: { exact: targetId } },
+      audio: false,
+    });
+  } catch (secondErr) {
+    if (fallbackLabel) {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const lowerLabel = fallbackLabel.toLowerCase();
+        const videoInputs = devices.filter(
+          (d) => d.kind === 'videoinput' && d.deviceId && d.deviceId !== targetId
+        );
+        const matched =
+          videoInputs.find((d) => d.label === fallbackLabel) ??
+          videoInputs.find((d) => d.label.toLowerCase().includes(lowerLabel));
+        if (matched) {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: matched.deviceId } },
+            audio: false,
+          });
+        }
+      } catch (thirdErr) {
+        throw formatCameraError(thirdErr);
+      }
+    }
+    throw formatCameraError(secondErr);
+  }
 }
 
 async function acquireRawStream(
@@ -31,20 +99,7 @@ async function acquireRawStream(
   fallbackName?: string
 ): Promise<MediaStream> {
   if (kind === 'camera') {
-    const constraints: MediaStreamConstraints = {
-      video: targetId
-        ? {
-            deviceId: { exact: targetId },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
-          }
-        : {
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
-          },
-      audio: false,
-    };
-    return navigator.mediaDevices.getUserMedia(constraints);
+    return acquireCameraStream(targetId, fallbackName);
   }
 
   if (kind === 'browser') {

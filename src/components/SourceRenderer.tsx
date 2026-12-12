@@ -55,7 +55,11 @@ export const SourceRenderer: React.FC<SourceRendererProps> = ({
   const browserUrl = source.browser?.url ?? '';
   const browserZoom = source.browser?.zoomFactor ?? 1;
   const fallbackName =
-    source.type === 'desktop' ? source.desktop?.sourceName : undefined;
+    source.type === 'desktop'
+      ? source.desktop?.sourceName
+      : source.type === 'camera'
+      ? source.camera?.deviceLabel
+      : undefined;
 
   const { stream, error: streamError, loading: streamLoading } = useMediaStream(
     streamKind,
@@ -184,7 +188,7 @@ export const SourceRenderer: React.FC<SourceRendererProps> = ({
           </span>
           {role !== 'output' ? (
             <span className="mt-1 line-clamp-2 max-w-[260px] text-[11px] text-zinc-400">
-              หากหน้าต่างหรืออุปกรณ์ถูกปิด/เปิดใหม่ กดปุ่มแก้ไขเพื่อเลือกอีกครั้ง
+              {streamError || 'หากหน้าต่างหรืออุปกรณ์ถูกปิด/เปิดใหม่ กดปุ่มแก้ไขเพื่อเลือกอีกครั้ง'}
             </span>
           ) : null}
         </div>

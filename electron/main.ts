@@ -48,13 +48,6 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-if (process.platform === 'win32') {
-  app.commandLine.appendSwitch(
-    'disable-features',
-    'AllowWgcWindowCapturer,AllowWgcScreenCapturer,AllowWgcWindowZeroHz,AllowWgcScreenZeroHz'
-  );
-}
-
 let controlWindow: BrowserWindow | null = null;
 let outputWindow: BrowserWindow | null = null;
 let activeOutputDisplayId: number | null = null;
