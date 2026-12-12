@@ -20,6 +20,7 @@ import type {
   StudioSource,
 } from '../../types/studio';
 import { extractDroppedMediaFiles, resolveMediaLoopMode } from '../../utils/mediaUrl';
+import { MediaThumbnail } from '../MediaThumbnail';
 
 interface AddEditSourceModalProps {
   isOpen: boolean;
@@ -391,15 +392,26 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   ลากไฟล์รูปภาพ / วิดีโอมาวางที่นี่ หรือกดปุ่ม &ldquo;เลือกไฟล์วิดีโอ / รูปภาพ&rdquo;
                 </div>
               ) : (
-                <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
                   {mediaItems.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-[#141822] px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2.5 rounded-lg border border-zinc-800 bg-[#141822] px-2.5 py-1.5"
                     >
+                      <div className="relative h-9 w-16 shrink-0 overflow-hidden rounded-md bg-black ring-1 ring-white/10">
+                        <MediaThumbnail
+                          path={item.path}
+                          kind={item.kind}
+                          alt={item.name}
+                          className="h-full w-full"
+                        />
+                        <span className="absolute left-1 top-1 rounded bg-black/80 px-1 text-[9px] font-semibold tabular-nums text-zinc-100">
+                          {idx + 1}
+                        </span>
+                      </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-semibold text-zinc-200">
-                          {idx + 1}. {item.name}
+                          {item.name}
                         </div>
                         <div className="truncate text-[10px] text-zinc-500">{item.path}</div>
                       </div>

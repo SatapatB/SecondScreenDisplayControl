@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Clock,
+  Film,
   FolderOpen,
+  Image as ImageIcon,
   Layers,
+  LayoutGrid,
+  LayoutList,
   Minus,
   MousePointerClick,
   Pause,
@@ -16,17 +22,24 @@ import {
   SkipBack,
   SkipForward,
   Sliders,
+  Trash2,
   Tv,
 } from 'lucide-react';
 import type {
   CornerPosition,
+  MediaItem,
   OverlayState,
   StudioSource,
   TimerMode,
   TimerState,
 } from '../../types/studio';
 import { computeTimerDisplay, formatMmSs } from '../../utils/timerMath';
-import { applyMediaLoopMode, resolveMediaLoopMode } from '../../utils/mediaUrl';
+import {
+  applyMediaLoopMode,
+  extractDroppedMediaFiles,
+  resolveMediaLoopMode,
+} from '../../utils/mediaUrl';
+import { MediaThumbnail } from '../MediaThumbnail';
 
 type InspectorTab = 'source' | 'timer' | 'overlays';
 
@@ -85,6 +98,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     timerMode === 'countup' ? timer.countUpLimitMs ?? 10 * 60 * 1000 : timer.configuredMs;
 
   const [tab, setTab] = useState<InspectorTab>('source');
+  const [playlistView, setPlaylistView] = useState<'list' | 'grid'>('list');
+  const [isDraggingPlaylist, setIsDraggingPlaylist] = useState(false);
   const [minInput, setMinInput] = useState(() =>
     Math.floor(activeTimeConfigMs / 60000)
   );
@@ -286,168 +301,485 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               ) : null}
 
               {selectedSource.type === 'media' && selectedSource.media ? (
-                <div className="space-y-3 py-3.5">
-                  <div className="text-xs font-semibold text-zinc-200">ควบคุม Playlist</div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const len = selectedSource.media!.items.length;
-                        if (len === 0) return;
-                        const prevIdx =
-                          (selectedSource.media!.currentIndex - 1 + len) % len;
-                        onUpdateSource({
-                          ...selectedSource,
-                          media: { ...selectedSource.media!, currentIndex: prevIdx },
-                        });
+                (() => {
+                  const media = selectedSource.media;
+                  const totalItems = media.items.length;
+                  const safeCurrentIdx =
+                    totalItems > 0 ? media.currentIndex % totalItems : 0;
+                  const activeItem =
+                    totalItems > 0 ? media.items[safeCurrentIdx] : undefined;
+                  const currentLoop = resolveMediaLoopMode(media);
+
+                  const appendMediaItems = (newItems: MediaItem[]) => {
+                    if (newItems.length === 0) return;
+                    onUpdateSource({
+                      ...selectedSource,
+                      media: {
+                        ...media,
+                        items: [...media.items, ...newItems],
+                      },
+                    });
+                  };
+
+                  const handlePickPlaylistFiles = async () => {
+                    const picked = await window.ledApi.pickMediaFiles();
+                    if (picked.length === 0) return;
+                    const newItems: MediaItem[] = picked.map((p, idx) => ({
+                      id: `item-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+                      path: p.path,
+                      name: p.name,
+                      kind: p.kind,
+                    }));
+                    appendMediaItems(newItems);
+                  };
+
+                  const handleMovePlaylistItem = (index: number, dir: -1 | 1) => {
+                    const nextIdx = index + dir;
+                    if (nextIdx < 0 || nextIdx >= totalItems) return;
+                    const copy = [...media.items];
+                    const [moved] = copy.splice(index, 1);
+                    copy.splice(nextIdx, 0, moved);
+
+                    let updatedCurrent = safeCurrentIdx;
+                    if (safeCurrentIdx === index) {
+                      updatedCurrent = nextIdx;
+                    } else if (safeCurrentIdx === nextIdx) {
+                      updatedCurrent = index;
+                    }
+
+                    onUpdateSource({
+                      ...selectedSource,
+                      media: {
+                        ...media,
+                        items: copy,
+                        currentIndex: updatedCurrent,
+                      },
+                    });
+                  };
+
+                  const handleDeletePlaylistItem = (index: number) => {
+                    const copy = media.items.filter((_, idx) => idx !== index);
+                    let updatedCurrent = safeCurrentIdx;
+                    if (copy.length === 0) {
+                      updatedCurrent = 0;
+                    } else if (index < safeCurrentIdx) {
+                      updatedCurrent = safeCurrentIdx - 1;
+                    } else if (safeCurrentIdx >= copy.length) {
+                      updatedCurrent = copy.length - 1;
+                    }
+                    onUpdateSource({
+                      ...selectedSource,
+                      media: {
+                        ...media,
+                        items: copy,
+                        currentIndex: updatedCurrent,
+                      },
+                    });
+                  };
+
+                  return (
+                    <div
+                      onDragOver={(e) => {
+                        if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.dataTransfer.dropEffect = 'copy';
+                          if (!isDraggingPlaylist) setIsDraggingPlaylist(true);
+                        }
                       }}
-                      className="bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1e24] py-2 text-xs font-medium text-zinc-200 hover:bg-[#252830]"
-                    >
-                      <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>ก่อนหน้า</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateSource({
-                          ...selectedSource,
-                          media: {
-                            ...selectedSource.media!,
-                            isPlaying: !selectedSource.media!.isPlaying,
-                          },
-                        })
-                      }
-                      className="bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#3b6fd8] py-2 text-xs font-semibold text-white hover:bg-[#4a7de3]"
-                    >
-                      {selectedSource.media.isPlaying ? (
-                        <>
-                          <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Pause</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Play</span>
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const len = selectedSource.media!.items.length;
-                        if (len === 0) return;
-                        const nextIdx = (selectedSource.media!.currentIndex + 1) % len;
-                        onUpdateSource({
-                          ...selectedSource,
-                          media: { ...selectedSource.media!, currentIndex: nextIdx },
-                        });
+                      onDragLeave={() => {
+                        if (isDraggingPlaylist) setIsDraggingPlaylist(false);
                       }}
-                      className="bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1e24] py-2 text-xs font-medium text-zinc-200 hover:bg-[#252830]"
+                      onDrop={(e) => {
+                        if (!e.dataTransfer?.files?.length) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsDraggingPlaylist(false);
+                        const dropped = extractDroppedMediaFiles(e.dataTransfer.files);
+                        if (dropped.length === 0) return;
+                        const newItems: MediaItem[] = dropped.map((p, idx) => ({
+                          id: `item-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+                          path: p.path,
+                          name: p.name,
+                          kind: p.kind,
+                        }));
+                        appendMediaItems(newItems);
+                      }}
+                      className={`space-y-3 py-3.5 transition ${
+                        isDraggingPlaylist ? 'rounded-xl ring-2 ring-[#3b6fd8]' : ''
+                      }`}
                     >
-                      <span>ถัดไป</span>
-                      <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
+                      {/* Now Playing Banner */}
+                      <div className="rounded-xl border border-white/[0.07] bg-[#0f1014] px-3 py-2">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                          <span className="font-medium text-zinc-300">กำลังเลือกเล่น</span>
+                          <span className="tabular-nums">
+                            {totalItems > 0 ? `${safeCurrentIdx + 1} / ${totalItems}` : '0 / 0'}
+                          </span>
+                        </div>
+                        <div
+                          className="mt-0.5 truncate text-xs font-semibold text-zinc-100"
+                          title={activeItem?.name}
+                        >
+                          {activeItem?.name ?? 'ยังไม่มีไฟล์ใน Playlist'}
+                        </div>
+                      </div>
 
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(() => {
-                      const currentLoop = resolveMediaLoopMode(selectedSource.media);
-                      return (
-                        <>
-                          <button
-                            type="button"
-                            aria-pressed={currentLoop === 'one'}
-                            onClick={() =>
-                              onUpdateSource({
-                                ...selectedSource,
-                                media: applyMediaLoopMode(selectedSource.media!, 'one'),
-                              })
-                            }
-                            className={`bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl border py-1.5 text-[11px] font-medium transition duration-150 ease-out ${
-                              currentLoop === 'one'
-                                ? 'border-[#3b6fd8]/70 bg-[#3b6fd8]/25 text-[#93b4f5]'
-                                : 'border-white/[0.08] bg-[#1c1e24] text-zinc-400 hover:bg-[#252830] hover:text-zinc-200'
-                            }`}
-                          >
-                            <Repeat1 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>วนคลิปนี้</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            aria-pressed={currentLoop === 'all'}
-                            onClick={() =>
-                              onUpdateSource({
-                                ...selectedSource,
-                                media: applyMediaLoopMode(selectedSource.media!, 'all'),
-                              })
-                            }
-                            className={`bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl border py-1.5 text-[11px] font-medium transition duration-150 ease-out ${
-                              currentLoop === 'all'
-                                ? 'border-[#1f8a5b]/70 bg-[#1f8a5b]/25 text-emerald-300'
-                                : 'border-white/[0.08] bg-[#1c1e24] text-zinc-400 hover:bg-[#252830] hover:text-zinc-200'
-                            }`}
-                          >
-                            <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>วนทั้งหมด</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            aria-pressed={currentLoop === 'off'}
-                            onClick={() =>
-                              onUpdateSource({
-                                ...selectedSource,
-                                media: applyMediaLoopMode(selectedSource.media!, 'off'),
-                              })
-                            }
-                            className={`bento-focus flex cursor-pointer items-center justify-center rounded-xl border py-1.5 text-[11px] font-medium transition duration-150 ease-out ${
-                              currentLoop === 'off'
-                                ? 'border-white/25 bg-[#2a2e38] text-zinc-100'
-                                : 'border-white/[0.08] bg-[#1c1e24] text-zinc-400 hover:bg-[#252830] hover:text-zinc-200'
-                            }`}
-                          >
-                            <span>ไม่วน</span>
-                          </button>
-                        </>
-                      );
-                    })()}
-                  </div>
-
-                  <div className="max-h-52 space-y-1 overflow-y-auto">
-                    {selectedSource.media.items.map((item, idx) => {
-                      const active = idx === selectedSource.media!.currentIndex;
-                      return (
+                      {/* Transport Controls */}
+                      <div className="grid grid-cols-3 gap-2">
                         <button
-                          key={item.id}
                           type="button"
+                          disabled={totalItems <= 1}
+                          onClick={() => {
+                            if (totalItems === 0) return;
+                            const prevIdx = (safeCurrentIdx - 1 + totalItems) % totalItems;
+                            onUpdateSource({
+                              ...selectedSource,
+                              media: { ...media, currentIndex: prevIdx },
+                            });
+                          }}
+                          className="bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1e24] py-2 text-xs font-medium text-zinc-200 hover:bg-[#252830] disabled:opacity-40"
+                        >
+                          <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>ก่อนหน้า</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={totalItems === 0}
                           onClick={() =>
                             onUpdateSource({
                               ...selectedSource,
                               media: {
-                                ...selectedSource.media!,
-                                currentIndex: idx,
-                                isPlaying: true,
+                                ...media,
+                                isPlaying: !media.isPlaying,
                               },
                             })
                           }
-                          className={`bento-focus flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs transition duration-150 ease-out ${
-                            active
-                              ? 'bg-[#252830] font-semibold text-white ring-1 ring-white/15'
-                              : 'bg-[#191b20] text-zinc-300 hover:bg-[#21242b]'
+                          className="bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#3b6fd8] py-2 text-xs font-semibold text-white hover:bg-[#4a7de3] disabled:opacity-40"
+                        >
+                          {media.isPlaying ? (
+                            <>
+                              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Pause</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Play</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={totalItems <= 1}
+                          onClick={() => {
+                            if (totalItems === 0) return;
+                            const nextIdx = (safeCurrentIdx + 1) % totalItems;
+                            onUpdateSource({
+                              ...selectedSource,
+                              media: { ...media, currentIndex: nextIdx },
+                            });
+                          }}
+                          className="bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1e24] py-2 text-xs font-medium text-zinc-200 hover:bg-[#252830] disabled:opacity-40"
+                        >
+                          <span>ถัดไป</span>
+                          <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      {/* 3-Mode Loop Buttons */}
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={currentLoop === 'one'}
+                          onClick={() =>
+                            onUpdateSource({
+                              ...selectedSource,
+                              media: applyMediaLoopMode(media, 'one'),
+                            })
+                          }
+                          className={`bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl border py-1.5 text-[11px] font-medium transition duration-150 ease-out ${
+                            currentLoop === 'one'
+                              ? 'border-[#3b6fd8]/70 bg-[#3b6fd8]/25 text-[#93b4f5]'
+                              : 'border-white/[0.08] bg-[#1c1e24] text-zinc-400 hover:bg-[#252830] hover:text-zinc-200'
                           }`}
                         >
-                          <span className="truncate">
-                            {idx + 1}. {item.name}
-                          </span>
-                          <span className="ml-2 text-[10px] uppercase text-zinc-500">
-                            {item.kind}
-                          </span>
+                          <Repeat1 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>วนคลิปนี้</span>
                         </button>
-                      );
-                    })}
-                  </div>
-                </div>
+
+                        <button
+                          type="button"
+                          aria-pressed={currentLoop === 'all'}
+                          onClick={() =>
+                            onUpdateSource({
+                              ...selectedSource,
+                              media: applyMediaLoopMode(media, 'all'),
+                            })
+                          }
+                          className={`bento-focus flex cursor-pointer items-center justify-center gap-1 rounded-xl border py-1.5 text-[11px] font-medium transition duration-150 ease-out ${
+                            currentLoop === 'all'
+                              ? 'border-[#1f8a5b]/70 bg-[#1f8a5b]/25 text-emerald-300'
+                              : 'border-white/[0.08] bg-[#1c1e24] text-zinc-400 hover:bg-[#252830] hover:text-zinc-200'
+                          }`}
+                        >
+                          <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>วนทั้งหมด</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-pressed={currentLoop === 'off'}
+                          onClick={() =>
+                            onUpdateSource({
+                              ...selectedSource,
+                              media: applyMediaLoopMode(media, 'off'),
+                            })
+                          }
+                          className={`bento-focus flex cursor-pointer items-center justify-center rounded-xl border py-1.5 text-[11px] font-medium transition duration-150 ease-out ${
+                            currentLoop === 'off'
+                              ? 'border-white/25 bg-[#2a2e38] text-zinc-100'
+                              : 'border-white/[0.08] bg-[#1c1e24] text-zinc-400 hover:bg-[#252830] hover:text-zinc-200'
+                          }`}
+                        >
+                          <span>ไม่วน</span>
+                        </button>
+                      </div>
+
+                      {/* Playlist Header Toolbar */}
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-xs font-semibold text-zinc-200">
+                          รายการใน Playlist ({totalItems})
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handlePickPlaylistFiles()}
+                            className="bento-focus flex cursor-pointer items-center gap-1 rounded-lg bg-[#252830] px-2 py-1 text-[11px] font-medium text-zinc-100 transition hover:bg-[#30343f]"
+                          >
+                            <Plus className="h-3 w-3" aria-hidden="true" />
+                            <span>เพิ่มไฟล์</span>
+                          </button>
+
+                          <div
+                            role="group"
+                            aria-label="มุมมอง Playlist"
+                            className="flex items-center rounded-lg border border-white/[0.07] bg-[#0f1014] p-0.5"
+                          >
+                            <button
+                              type="button"
+                              aria-pressed={playlistView === 'list'}
+                              title="มุมมองรายการ"
+                              onClick={() => setPlaylistView('list')}
+                              className={`bento-focus cursor-pointer rounded-md p-1 transition ${
+                                playlistView === 'list'
+                                  ? 'bg-[#252830] text-white'
+                                  : 'text-zinc-400 hover:text-zinc-100'
+                              }`}
+                            >
+                              <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={playlistView === 'grid'}
+                              title="มุมมองตารางรูปภาพ"
+                              onClick={() => setPlaylistView('grid')}
+                              className={`bento-focus cursor-pointer rounded-md p-1 transition ${
+                                playlistView === 'grid'
+                                  ? 'bg-[#252830] text-white'
+                                  : 'text-zinc-400 hover:text-zinc-100'
+                              }`}
+                            >
+                              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Playlist Items */}
+                      {totalItems === 0 ? (
+                        <div className="rounded-xl border border-dashed border-white/10 py-6 text-center text-xs text-zinc-400">
+                          ลากไฟล์วิดีโอ/รูปภาพมาวางที่นี่ หรือกด &ldquo;+ เพิ่มไฟล์&rdquo;
+                        </div>
+                      ) : playlistView === 'list' ? (
+                        <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
+                          {media.items.map((item, idx) => {
+                            const active = idx === safeCurrentIdx;
+                            return (
+                              <div
+                                key={item.id}
+                                className={`group flex items-center gap-2.5 rounded-xl border p-1.5 transition duration-150 ease-out ${
+                                  active
+                                    ? 'border-[#3b6fd8] bg-[#3b6fd8]/15'
+                                    : 'border-white/[0.06] bg-[#191b20] hover:border-white/15 hover:bg-[#1f2229]'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateSource({
+                                      ...selectedSource,
+                                      media: {
+                                        ...media,
+                                        currentIndex: idx,
+                                        isPlaying: true,
+                                      },
+                                    })
+                                  }
+                                  className="bento-focus flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg text-left"
+                                >
+                                  <div className="relative h-9 w-16 shrink-0 overflow-hidden rounded-lg bg-black ring-1 ring-white/10">
+                                    <MediaThumbnail
+                                      path={item.path}
+                                      kind={item.kind}
+                                      alt={item.name}
+                                      className="h-full w-full"
+                                    />
+                                    <span className="absolute left-1 top-1 rounded bg-black/75 px-1 text-[9px] font-semibold tabular-nums text-zinc-100">
+                                      {idx + 1}
+                                    </span>
+                                  </div>
+
+                                  <div className="min-w-0 flex-1">
+                                    <div
+                                      className={`truncate text-xs ${
+                                        active
+                                          ? 'font-semibold text-white'
+                                          : 'font-medium text-zinc-200'
+                                      }`}
+                                      title={item.name}
+                                    >
+                                      {item.name}
+                                    </div>
+                                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px]">
+                                      <span className="inline-flex items-center gap-1 uppercase text-zinc-400">
+                                        {item.kind === 'video' ? (
+                                          <Film className="h-2.5 w-2.5" aria-hidden="true" />
+                                        ) : (
+                                          <ImageIcon
+                                            className="h-2.5 w-2.5"
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                        {item.kind}
+                                      </span>
+                                      {active ? (
+                                        <span className="rounded bg-[#3b6fd8] px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                                          กำลังเล่น
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  </div>
+                                </button>
+
+                                <div className="flex shrink-0 items-center gap-0.5">
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    title="เลื่อนขึ้น"
+                                    aria-label={`เลื่อน ${item.name} ขึ้น`}
+                                    onClick={() => handleMovePlaylistItem(idx, -1)}
+                                    className="bento-focus cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-[#252830] hover:text-zinc-100 disabled:opacity-25"
+                                  >
+                                    <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === totalItems - 1}
+                                    title="เลื่อนลง"
+                                    aria-label={`เลื่อน ${item.name} ลง`}
+                                    onClick={() => handleMovePlaylistItem(idx, 1)}
+                                    className="bento-focus cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-[#252830] hover:text-zinc-100 disabled:opacity-25"
+                                  >
+                                    <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="ลบออกจาก Playlist"
+                                    aria-label={`ลบ ${item.name}`}
+                                    onClick={() => handleDeletePlaylistItem(idx)}
+                                    className="bento-focus cursor-pointer rounded-md p-1 text-zinc-500 hover:bg-[#c93737]/20 hover:text-red-300"
+                                  >
+                                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="grid max-h-[420px] grid-cols-2 gap-2 overflow-y-auto pr-1">
+                          {media.items.map((item, idx) => {
+                            const active = idx === safeCurrentIdx;
+                            return (
+                              <div
+                                key={item.id}
+                                className={`group relative flex flex-col overflow-hidden rounded-xl border transition duration-150 ease-out ${
+                                  active
+                                    ? 'border-[#3b6fd8] bg-[#3b6fd8]/15 ring-1 ring-[#3b6fd8]/40'
+                                    : 'border-white/[0.07] bg-[#191b20] hover:border-white/20'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateSource({
+                                      ...selectedSource,
+                                      media: {
+                                        ...media,
+                                        currentIndex: idx,
+                                        isPlaying: true,
+                                      },
+                                    })
+                                  }
+                                  className="bento-focus flex flex-1 cursor-pointer flex-col text-left"
+                                >
+                                  <div className="relative aspect-video w-full bg-black">
+                                    <MediaThumbnail
+                                      path={item.path}
+                                      kind={item.kind}
+                                      alt={item.name}
+                                      className="h-full w-full"
+                                    />
+                                    <span className="absolute left-1.5 top-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+                                      {idx + 1}
+                                    </span>
+                                    {active ? (
+                                      <span className="absolute bottom-1.5 left-1.5 rounded bg-[#3b6fd8] px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                                        กำลังเล่น
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <div className="p-2">
+                                    <div
+                                      className="truncate text-[11px] font-medium text-zinc-100"
+                                      title={item.name}
+                                    >
+                                      {item.name}
+                                    </div>
+                                    <div className="text-[10px] uppercase text-zinc-500">
+                                      {item.kind}
+                                    </div>
+                                  </div>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  title="ลบออกจาก Playlist"
+                                  aria-label={`ลบ ${item.name}`}
+                                  onClick={() => handleDeletePlaylistItem(idx)}
+                                  className="bento-focus absolute right-1.5 top-1.5 cursor-pointer rounded-md bg-black/75 p-1 text-zinc-300 opacity-0 transition hover:bg-[#c93737] hover:text-white group-hover:opacity-100"
+                                >
+                                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
               ) : null}
             </div>
           ) : (

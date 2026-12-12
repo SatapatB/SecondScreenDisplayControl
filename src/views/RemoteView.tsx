@@ -706,7 +706,7 @@ export const RemoteView: React.FC = () => {
                 </div>
 
                 {liveSource.media.items.length > 1 ? (
-                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  <div className="max-h-48 space-y-1.5 overflow-y-auto pr-0.5">
                     {liveSource.media.items.map((item, idx) => {
                       const active =
                         idx ===
@@ -722,13 +722,28 @@ export const RemoteView: React.FC = () => {
                               index: idx,
                             })
                           }
-                          className={`shrink-0 cursor-pointer rounded-lg border px-2.5 py-1.5 text-[11px] font-medium ${
+                          className={`flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition ${
                             active
-                              ? 'border-[#3b6fd8] bg-[#3b6fd8]/20 text-white'
-                              : 'border-white/[0.08] bg-[#1c1e24] text-zinc-300'
+                              ? 'border-[#3b6fd8] bg-[#3b6fd8]/20 font-semibold text-white'
+                              : 'border-white/[0.08] bg-[#1c1e24] text-zinc-200'
                           }`}
                         >
-                          {idx + 1}. {item.name}
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <span className="shrink-0 rounded bg-black/40 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-300">
+                              {idx + 1}
+                            </span>
+                            <span className="truncate">{item.name}</span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="text-[10px] uppercase text-zinc-400">
+                              {item.kind}
+                            </span>
+                            {active ? (
+                              <span className="rounded bg-[#3b6fd8] px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                                เล่นอยู่
+                              </span>
+                            ) : null}
+                          </div>
                         </button>
                       );
                     })}

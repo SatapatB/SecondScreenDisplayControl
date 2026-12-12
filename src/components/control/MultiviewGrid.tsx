@@ -159,7 +159,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
               type="button"
               aria-label="ย่อขนาดจอ Source"
               title="ย่อขนาดจอ Source"
-              onClick={() => onChangeCardWidthPx(Math.max(150, cardWidthPx - 25))}
+              onClick={() => onChangeCardWidthPx(Math.max(120, cardWidthPx - 25))}
               className="bento-focus cursor-pointer rounded p-0.5 text-zinc-400 transition duration-150 ease-out hover:bg-[#252830] hover:text-zinc-100"
             >
               <Minus className="h-3 w-3" aria-hidden="true" />
@@ -167,10 +167,10 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
             <input
               type="range"
               aria-label="ปรับขนาดจอ Source"
-              min={150}
+              min={120}
               max={360}
               step={15}
-              value={Math.max(150, Math.min(360, cardWidthPx))}
+              value={Math.max(120, Math.min(360, cardWidthPx))}
               onChange={(e) => onChangeCardWidthPx(Number(e.target.value))}
               className="bento-focus h-1 w-16 cursor-pointer accent-[#6b9bff] sm:w-20"
             />
@@ -212,7 +212,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
       </div>
 
       {/* Sources Grid */}
-      <div className="flex-1 overflow-y-auto pr-1">
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {sources.length === 0 ? (
           <div className="flex h-full min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-white/10 py-10 text-center">
             <p className="text-sm font-medium text-zinc-300">
@@ -227,7 +227,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
             className="grid gap-2.5"
             style={{
               gridTemplateColumns: `repeat(auto-fill, minmax(${Math.max(
-                150,
+                120,
                 Math.min(360, cardWidthPx)
               )}px, 1fr))`,
             }}
@@ -298,11 +298,12 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                     {/* Top Status Badges */}
                     <div className="pointer-events-none absolute left-2 right-2 top-2 flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        {index < 9 ? (
-                          <span className="rounded-md bg-zinc-950/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-100 ring-1 ring-white/15">
-                            {index + 1}
-                          </span>
-                        ) : null}
+                        <span
+                          title={index < 9 ? `คีย์ลัดแป้นพิมพ์: กดเลข ${index + 1}` : `Source ลำดับที่ ${index + 1}`}
+                          className="rounded-md bg-zinc-950/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-100 ring-1 ring-white/15"
+                        >
+                          {index + 1}
+                        </span>
                         <span className="flex items-center gap-1 rounded-md bg-zinc-950/85 px-1.5 py-0.5 text-[10px] font-medium text-zinc-200 ring-1 ring-white/15">
                           {meta.icon}
                           {meta.label}

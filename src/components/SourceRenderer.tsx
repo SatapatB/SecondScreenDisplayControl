@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import type { ScalingMode, StudioSource, TimerState } from '../types/studio';
 import { useMediaStream } from '../hooks/useMediaStream';
 import { resolveMediaLoopMode, toMediaUrl } from '../utils/mediaUrl';
+import { MediaThumbnail } from './MediaThumbnail';
 import { TimerDisplay } from './TimerDisplay';
 
 interface SourceRendererProps {
@@ -144,6 +145,18 @@ export const SourceRenderer: React.FC<SourceRendererProps> = ({
           alt={currentItem.name}
           draggable={false}
           className={`h-full w-full bg-black ${objectClass} select-none`}
+        />
+      );
+    }
+
+    if (role === 'thumbnail') {
+      return (
+        <MediaThumbnail
+          path={currentItem.path}
+          kind="video"
+          alt={currentItem.name}
+          objectClass={objectClass}
+          className="h-full w-full bg-black"
         />
       );
     }
