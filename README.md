@@ -5,6 +5,8 @@
 ## ดาวน์โหลดไฟล์ติดตั้ง (.exe)
 สามารถดาวน์โหลดไฟล์พร้อมใช้งานสำหรับ Windows (แบบ **Portable `.exe`** และ **Setup Installer `.exe`**) ได้ที่หน้า **[GitHub Releases](https://github.com/SatapatB/SecondScreenDisplayControl/releases)**
 
+ดูประวัติการอัปเดตทั้งหมดในแต่ละเวอร์ชันได้ที่ **[CHANGELOG.md](./CHANGELOG.md)**
+
 ---
 
 ## ความสามารถหลัก
@@ -14,11 +16,12 @@
   - **Camera / Capture Card**: รับภาพสดจากกล้องเว็บแคม หรือ HDMI Capture Card
   - **Window / Screen Capture**: จับภาพหน้าต่างโปรแกรมอื่น (เช่น PowerPoint, Chrome) หรือทั้งหน้าจอ
   - **Browser / Web URL**: ระบบ Single-Instance Browser ควบคุมหน้าเว็บ/YouTube ได้โดยตรงผ่านหน้าต่าง Interact โดยไม่รีเฟรชหรือหลุดซิงก์ระหว่างสลับ Source
-  - **Countdown Timer**: นับถอยหลังเต็มจอ LED พร้อมปุ่ม Start/Pause/Reset, ปรับเวลาด่วน (`-1m`, `+1m`, `-10s`, `+10s`), Preset (`5 / 10 / 15 / 30` นาที) และเปลี่ยนสี/กะพริบอัตโนมัติเมื่อใกล้หมดเวลา
+  - **Countdown & Count-Up Timer**: จับเวลาได้ทั้งแบบนับถอยหลังและ **นับขึ้นจาก `00:00`** (ตั้งค่านาที/วินาทีให้เปลี่ยนเป็นสีแดงหรือกะพริบเตือนเมื่อเกินเวลาได้) เต็มจอ LED พร้อมปุ่ม Start/Pause/Reset, ปรับเวลาด่วน (`-1m`, `+1m`, `-10s`, `+10s`) และ Preset (`5 / 10 / 15 / 30` นาที)
 - **Control Desk & Switching**:
-  - **Multiview Grid** แสดงภาพสดทุก Source พร้อมไฟสถานะ `LIVE` / `PVW`
+  - **Multiview Grid** แสดงภาพสดทุก Source พร้อมไฟสถานะ `LIVE` / `PVW`, ปรับขนาดการ์ด Source ได้ (`150px–360px`) และปรับขนาดจอแสดงผลหลักได้ (`S / M / L`)
   - **Direct Switch** (กดสลับขึ้นจอทันที) และ **Studio Mode** (`Preview → TAKE`)
   - เอฟเฟกต์ `Cut` / `Fade` และปุ่มฉุกเฉิน `Blackout [B]` / `Freeze [F]`
+- **Mobile Web Remote (ควบคุมผ่านมือถือ)**: สแกน **QR Code** ด้วยกล้อง/เบราว์เซอร์บนมือถือ (ไม่ใช้แอปเสริม) พร้อม **PIN 4 หลัก** และ **ภาพพรีวิวจอ LED สด** สั่งสลับ Source, คุม Media, คุมเวลา, ปรับ Overlay, แก้ตัววิ่ง และปรับเสียงจากหน้างานได้ทันที
 - **DSK Overlays (ซ้อนทับด้านบนตลอดเวลา)**:
   - ข้อความวิ่ง / ป้ายประกาศ (Ticker)
   - นาฬิกามุมจอ (Clock)
