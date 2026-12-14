@@ -6,6 +6,8 @@ export type TransitionType = 'cut' | 'fade';
 
 export type StageMonitorSize = 'sm' | 'md' | 'lg';
 
+export type ThemeMode = 'dark' | 'light';
+
 export type CornerPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export type MediaLoopMode = 'one' | 'all' | 'off';
@@ -115,6 +117,8 @@ export interface StudioState {
   selectedDisplayId: number | null;
   sourceCardWidthPx?: number;
   stageMonitorSize?: StageMonitorSize;
+  stageMonitorScale?: number;
+  theme?: ThemeMode;
   timer: TimerState;
   overlays: OverlayState;
 }

@@ -101,7 +101,7 @@ function captureFrameFromVideo(filePath: string): Promise<string> {
 
     video.onloadedmetadata = () => {
       const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
-      const targetTime = dur > 0 ? Math.min(0.5, dur * 0.15) : 0;
+      const targetTime = dur > 0 ? Math.min(2.0, dur * 0.25) : 0;
       if (targetTime > 0.02) {
         video.onseeked = drawFrame;
         try {

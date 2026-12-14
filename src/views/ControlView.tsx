@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Monitor, MonitorOff } from 'lucide-react';
 import type {
   DisplayInfo,
   OutputStatus,
@@ -8,6 +9,7 @@ import type {
   RemoteStatus,
   StudioSource,
   StudioState,
+  ThemeMode,
   TimerMode,
 } from '../types/studio';
 import { createDefaultState, mergePersistedState } from '../utils/defaultState';
@@ -15,6 +17,7 @@ import { applyMediaLoopMode, resolveMediaLoopMode } from '../utils/mediaUrl';
 import { CommandHeader, type CategoryFilter } from '../components/control/CommandHeader';
 import { MonitorsBar } from '../components/control/MonitorsBar';
 import { MultiviewGrid } from '../components/control/MultiviewGrid';
+import { TimerAudioColumn } from '../components/control/TimerAudioColumn';
 import { InspectorPanel } from '../components/control/InspectorPanel';
 import { AddEditSourceModal } from '../components/control/AddEditSourceModal';
 import { RemoteControlModal } from '../components/control/RemoteControlModal';
@@ -876,14 +879,25 @@ export const ControlView: React.FC = () => {
     displays.find((d) => d.id === state.selectedDisplayId) ?? displays[0] ?? null;
   const timerSource = state.sources.find((s) => s.type === 'timer') ?? null;
 
+  const previewThemeParam = new URLSearchParams(window.location.search).get('previewTheme');
+  const activeTheme: ThemeMode =
+    previewThemeParam === 'light' || previewThemeParam === 'dark'
+      ? previewThemeParam
+      : state.theme ?? 'dark';
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = activeTheme;
+  }, [activeTheme]);
+
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b0c0e] text-zinc-100 select-none">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] select-none">
       <CommandHeader
         categoryFilter={categoryFilter}
         displays={displays}
         selectedDisplayId={state.selectedDisplayId}
         scaling={state.scaling}
         studioMode={state.studioMode}
+        theme={activeTheme}
         remoteStatus={remoteStatus}
         onSelectCategory={setCategoryFilter}
         onSelectDisplay={(id) => void handleSelectDisplay(id)}
@@ -892,6 +906,7 @@ export const ControlView: React.FC = () => {
         onToggleStudioMode={() =>
           setState((prev) => ({ ...prev, studioMode: !prev.studioMode }))
         }
+        onChangeTheme={(theme) => setState((prev) => ({ ...prev, theme }))}
         onOpenRemoteModal={() => setRemoteModalOpen(true)}
         onOpenAddModal={() => {
           setEditingSource(null);
@@ -899,161 +914,212 @@ export const ControlView: React.FC = () => {
         }}
       />
 
-      {/* Main Bento Grid Body */}
-      <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4 lg:overflow-hidden">
-        {/* Top Asymmetric Hero Bento Row */}
-        <div className="shrink-0">
-          <MonitorsBar
-            studioMode={state.studioMode}
-            liveSource={liveSource}
-            previewSource={previewSource}
-            scaling={state.scaling}
-            transitionType={state.transitionType}
-            transitionDurationMs={state.transitionDurationMs}
-            blackout={state.blackout}
-            freeze={state.freeze}
-            timer={state.timer}
-            overlays={state.overlays}
-            refreshNonceMap={refreshNonceMap}
-            outputStatus={outputStatus}
-            selectedDisplay={selectedDisplay}
-            masterMuted={state.masterMuted}
-            masterVolume={state.masterVolume}
-            timerSourceId={timerSource?.id ?? null}
-            stageMonitorSize={state.stageMonitorSize ?? 'md'}
-            onChangeStageMonitorSize={(stageMonitorSize) =>
-              setState((prev) => ({ ...prev, stageMonitorSize }))
-            }
-            onChangeTransitionType={(transitionType) =>
-              setState((prev) => ({ ...prev, transitionType }))
-            }
-            onChangeTransitionDuration={(transitionDurationMs) =>
-              setState((prev) => ({ ...prev, transitionDurationMs }))
-            }
-            onTake={handleTake}
-            onToggleBlackout={handleToggleBlackout}
-            onToggleFreeze={handleToggleFreeze}
-            onToggleOutput={() => void handleToggleOutput()}
-            onTimerStart={handleTimerStart}
-            onTimerPause={handleTimerPause}
-            onTimerReset={handleTimerReset}
-            onSwitchLiveToSource={(id) =>
-              setState((prev) => ({ ...prev, liveSourceId: id, selectedSourceId: id }))
-            }
-            onToggleMasterMute={() =>
-              setState((prev) => ({ ...prev, masterMuted: !prev.masterMuted }))
-            }
-            onChangeMasterVolume={(masterVolume) =>
-              setState((prev) => ({
-                ...prev,
-                masterVolume,
-                masterMuted: masterVolume === 0,
-              }))
-            }
-            onMediaEnded={handleMediaEnded}
-          />
-        </div>
-
-        {/* Lower Bento Row: 8-col Multiview + 4-col Inspector */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 lg:grid-cols-12">
-          <div className="flex min-h-0 lg:col-span-8">
-            <MultiviewGrid
-              sources={filteredSources}
-              allSourcesCount={state.sources.length}
-              searchQuery={searchQuery}
-              onChangeSearch={setSearchQuery}
-              liveSourceId={state.liveSourceId}
-              previewSourceId={state.previewSourceId}
-              selectedSourceId={state.selectedSourceId}
-              cardWidthPx={state.sourceCardWidthPx ?? 210}
-              onChangeCardWidthPx={(sourceCardWidthPx) =>
-                setState((prev) => ({ ...prev, sourceCardWidthPx }))
-              }
+      {/* Main 12-Col Bento Grid: Left 8 (Monitor + [Sources | Timer/Overlays]) | Right 4 (LED Output + Tall Playlist) */}
+      <main className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 overflow-y-auto p-3.5 lg:grid-cols-12 lg:overflow-hidden">
+        {/* Left 8 Columns */}
+        <div className="flex min-h-0 flex-col gap-3.5 lg:col-span-8">
+          <div className="shrink-0">
+            <MonitorsBar
               studioMode={state.studioMode}
+              liveSource={liveSource}
+              previewSource={previewSource}
               scaling={state.scaling}
+              transitionType={state.transitionType}
+              transitionDurationMs={state.transitionDurationMs}
+              blackout={state.blackout}
+              freeze={state.freeze}
               timer={state.timer}
+              overlays={state.overlays}
               refreshNonceMap={refreshNonceMap}
-              onActivateSource={handleActivateSource}
-              onSelectSourceForEdit={(source) => {
-                setEditingSource(source);
-                setModalOpen(true);
-              }}
-              onToggleSourceMute={(id) =>
-                setState((prev) => ({
-                  ...prev,
-                  sources: prev.sources.map((s) =>
-                    s.id === id ? { ...s, muted: !s.muted } : s
-                  ),
-                }))
+              stageMonitorScale={state.stageMonitorScale ?? 75}
+              onChangeStageMonitorScale={(stageMonitorScale) =>
+                setState((prev) => ({ ...prev, stageMonitorScale }))
               }
-              onToggleSourceLoop={(id) =>
-                setState((prev) => ({
-                  ...prev,
-                  sources: prev.sources.map((s) => {
-                    if (s.id !== id || !s.media) return s;
-                    const current = resolveMediaLoopMode(s.media);
-                    const next =
-                      s.media.items.length <= 1
-                        ? current === 'off'
-                          ? 'one'
-                          : 'off'
-                        : current === 'all'
-                        ? 'one'
-                        : current === 'one'
-                        ? 'off'
-                        : 'all';
-                    return { ...s, media: applyMediaLoopMode(s.media, next) };
-                  }),
-                }))
+              onChangeTransitionType={(transitionType) =>
+                setState((prev) => ({ ...prev, transitionType }))
               }
-              onDeleteSource={handleDeleteSource}
-              onRefreshSource={handleRefreshSource}
-              onInteractBrowser={handleInteractBrowser}
-              onDropMediaFiles={handleDropMediaFiles}
-              onOpenAddModal={() => {
-                setEditingSource(null);
-                setModalOpen(true);
-              }}
+              onChangeTransitionDuration={(transitionDurationMs) =>
+                setState((prev) => ({ ...prev, transitionDurationMs }))
+              }
+              onTake={handleTake}
+              onToggleBlackout={handleToggleBlackout}
+              onToggleFreeze={handleToggleFreeze}
+              onMediaEnded={handleMediaEnded}
             />
           </div>
 
-          <div className="flex min-h-0 lg:col-span-4">
+          {/* Lower Left Split: Input Sources (7/12) + Divider Column [Timer/Audio/Overlays] (5/12) */}
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 lg:grid-cols-12">
+            <div className="flex min-h-0 lg:col-span-7">
+              <MultiviewGrid
+                sources={filteredSources}
+                allSourcesCount={state.sources.length}
+                searchQuery={searchQuery}
+                onChangeSearch={setSearchQuery}
+                liveSourceId={state.liveSourceId}
+                previewSourceId={state.previewSourceId}
+                selectedSourceId={state.selectedSourceId}
+                cardWidthPx={state.sourceCardWidthPx ?? 210}
+                onChangeCardWidthPx={(sourceCardWidthPx) =>
+                  setState((prev) => ({ ...prev, sourceCardWidthPx }))
+                }
+                studioMode={state.studioMode}
+                scaling={state.scaling}
+                timer={state.timer}
+                refreshNonceMap={refreshNonceMap}
+                onActivateSource={handleActivateSource}
+                onSelectSourceForEdit={(source) => {
+                  setEditingSource(source);
+                  setModalOpen(true);
+                }}
+                onToggleSourceMute={(id) =>
+                  setState((prev) => ({
+                    ...prev,
+                    sources: prev.sources.map((s) =>
+                      s.id === id ? { ...s, muted: !s.muted } : s
+                    ),
+                  }))
+                }
+                onToggleSourceLoop={(id) =>
+                  setState((prev) => ({
+                    ...prev,
+                    sources: prev.sources.map((s) => {
+                      if (s.id !== id || !s.media) return s;
+                      const current = resolveMediaLoopMode(s.media);
+                      const next =
+                        s.media.items.length <= 1
+                          ? current === 'off'
+                            ? 'one'
+                            : 'off'
+                          : current === 'all'
+                          ? 'one'
+                          : current === 'one'
+                          ? 'off'
+                          : 'all';
+                      return { ...s, media: applyMediaLoopMode(s.media, next) };
+                    }),
+                  }))
+                }
+                onDeleteSource={handleDeleteSource}
+                onRefreshSource={handleRefreshSource}
+                onInteractBrowser={handleInteractBrowser}
+                onDropMediaFiles={handleDropMediaFiles}
+                onOpenAddModal={() => {
+                  setEditingSource(null);
+                  setModalOpen(true);
+                }}
+              />
+            </div>
+
+            <div className="flex min-h-0 lg:col-span-5">
+              <TimerAudioColumn
+                sources={state.sources}
+                timer={state.timer}
+                overlays={state.overlays}
+                timerSourceId={timerSource?.id ?? null}
+                masterMuted={state.masterMuted}
+                masterVolume={state.masterVolume}
+                theme={activeTheme}
+                onSwitchLiveToSource={(id) =>
+                  setState((prev) => ({ ...prev, liveSourceId: id, selectedSourceId: id }))
+                }
+                onTimerStart={handleTimerStart}
+                onTimerPause={handleTimerPause}
+                onTimerReset={handleTimerReset}
+                onTimerAdjust={handleTimerAdjust}
+                onTimerSet={handleTimerSet}
+                onTimerModeChange={handleTimerModeChange}
+                onTimerToggleCountUpBlink={handleTimerToggleCountUpBlink}
+                onUpdateOverlays={(updater: (prev: OverlayState) => OverlayState) =>
+                  setState((prev) => ({ ...prev, overlays: updater(prev.overlays) }))
+                }
+                onToggleMasterMute={() =>
+                  setState((prev) => ({ ...prev, masterMuted: !prev.masterMuted }))
+                }
+                onChangeMasterVolume={(masterVolume) =>
+                  setState((prev) => ({
+                    ...prev,
+                    masterVolume,
+                    masterMuted: masterVolume === 0,
+                  }))
+                }
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Right 4 Columns: Compact LED Output Strip + Full-Height Playlist / Source Rail */}
+        <div className="flex min-h-0 flex-col gap-3 lg:col-span-4">
+          <div
+            className={`flex shrink-0 items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 transition duration-150 ease-out ${
+              outputStatus.open
+                ? 'border-[var(--output-on-border)] bg-[var(--output-on-bg)] text-[var(--output-on-text)]'
+                : 'bento-tile'
+            }`}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    outputStatus.open ? 'bg-[#158f5f]' : 'bg-[var(--text-muted)]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <h2 className="truncate text-xs font-semibold">
+                  {outputStatus.open ? 'จอ LED ออนแอร์' : 'จอ LED พร้อมใช้'}
+                </h2>
+              </div>
+              <p className="mt-0.5 truncate pl-4 text-[11px] opacity-75">
+                {selectedDisplay
+                  ? `${selectedDisplay.label}${selectedDisplay.isPrimary ? ' [จอหลัก]' : ' [Extend]'}`
+                  : 'กำลังตรวจหาจอแสดงผล...'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleToggleOutput()}
+              className={`bento-focus flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition duration-150 ease-out ${
+                outputStatus.open
+                  ? 'border border-[var(--output-on-border)] bg-black/15 hover:bg-black/25'
+                  : 'bg-[var(--cta-bg)] text-[var(--cta-fg)] hover:bg-[var(--cta-hover)]'
+              }`}
+            >
+              {outputStatus.open ? (
+                <>
+                  <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>ปิดจอ LED</span>
+                </>
+              ) : (
+                <>
+                  <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>เปิดจอ LED</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="flex min-h-0 flex-1">
             <InspectorPanel
               selectedSource={selectedSource}
-              sources={state.sources}
-              timer={state.timer}
-              overlays={state.overlays}
               onUpdateSource={handleSaveSource}
               onRefreshSource={handleRefreshSource}
               onInteractBrowser={handleInteractBrowser}
               onNavigateBrowser={handleNavigateBrowser}
               onBrowserBack={(id) => void window.ledApi.goBackBrowserSource(id)}
               onBrowserForward={(id) => void window.ledApi.goForwardBrowserSource(id)}
-              onSwitchLiveToSource={(id) =>
-                setState((prev) => ({ ...prev, liveSourceId: id, selectedSourceId: id }))
-              }
-              onTimerStart={handleTimerStart}
-              onTimerPause={handleTimerPause}
-              onTimerReset={handleTimerReset}
-              onTimerAdjust={handleTimerAdjust}
-              onTimerSet={handleTimerSet}
-              onTimerModeChange={handleTimerModeChange}
-              onTimerToggleCountUpBlink={handleTimerToggleCountUpBlink}
-              onUpdateOverlays={(updater: (prev: OverlayState) => OverlayState) =>
-                setState((prev) => ({ ...prev, overlays: updater(prev.overlays) }))
-              }
             />
           </div>
         </div>
       </main>
 
       {/* Minimal Shortcut Footer */}
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0f1014] px-5 py-1.5 text-[11px] text-zinc-400">
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-header)] px-5 py-1.5 text-[11px] text-[var(--text-secondary)]">
         <div>
-          คีย์ลัด: <span className="font-semibold text-zinc-200">1–9</span> สลับ Source •{' '}
-          <span className="font-semibold text-zinc-200">Space</span> TAKE •{' '}
-          <span className="font-semibold text-zinc-200">B</span> Blackout •{' '}
-          <span className="font-semibold text-zinc-200">F</span> Freeze
+          คีย์ลัด: <span className="font-semibold text-[var(--text-primary)]">1–9</span> สลับ Source •{' '}
+          <span className="font-semibold text-[var(--text-primary)]">Space</span> TAKE •{' '}
+          <span className="font-semibold text-[var(--text-primary)]">B</span> Blackout •{' '}
+          <span className="font-semibold text-[var(--text-primary)]">F</span> Freeze
         </div>
         <div>Audio Follows Video • บันทึกอัตโนมัติ</div>
       </footer>

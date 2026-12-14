@@ -2,31 +2,108 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-theme='dark'] {
+  --bg-canvas: #070a09;
+  --bg-header: #0b100e;
+  --bg-surface: #0f1513;
+  --bg-recessed: #0a0f0d;
+  --bg-control: #161f1c;
+  --bg-control-hover: #1e2a26;
+  --bg-active-tab: #1f2d28;
+  --bg-card: #121916;
+  --bg-card-hover: #18211e;
+  --bg-dropdown: #0f1513;
+  --border-subtle: rgba(226, 245, 236, 0.08);
+  --border-control: rgba(226, 245, 236, 0.12);
+  --text-primary: #edf3f0;
+  --text-secondary: #98a8a1;
+  --text-muted: #65756e;
+  --accent: #14b885;
+  --accent-hover: #19c992;
+  --accent-soft: rgba(20, 184, 133, 0.16);
+  --accent-border: rgba(20, 184, 133, 0.5);
+  --accent-text: #6ee7b7;
+  --cta-bg: #14b885;
+  --cta-hover: #19c992;
+  --cta-fg: #041710;
+  --output-on-bg: #0f211b;
+  --output-on-border: rgba(20, 184, 133, 0.38);
+  --output-on-text: #d1fae5;
+  --fader-track: #22302b;
+  --fader-thumb: #e6f2ec;
+  --fader-thumb-border: rgba(4, 23, 16, 0.55);
+  --scroll-track: #070a09;
+  --scroll-thumb: #24332d;
+  --scroll-thumb-hover: #32463e;
+  --inset-highlight: rgba(255, 255, 255, 0.035);
+  --tile-shadow: none;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg-canvas: #f2f3f0;
+  --bg-header: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-recessed: #f5f6f3;
+  --bg-control: #eef0ec;
+  --bg-control-hover: #e4e7e1;
+  --bg-active-tab: #ffffff;
+  --bg-card: #f8f9f7;
+  --bg-card-hover: #eff1ed;
+  --bg-dropdown: #ffffff;
+  --border-subtle: #e2e5df;
+  --border-control: #d5d9d1;
+  --text-primary: #141715;
+  --text-secondary: #525b55;
+  --text-muted: #7c8680;
+  --accent: #2b7de9;
+  --accent-hover: #1f6cd4;
+  --accent-soft: rgba(43, 125, 233, 0.11);
+  --accent-border: rgba(43, 125, 233, 0.55);
+  --accent-text: #1d64c8;
+  --cta-bg: #181b19;
+  --cta-hover: #2b302d;
+  --cta-fg: #ffffff;
+  --output-on-bg: #eaf7f0;
+  --output-on-border: rgba(21, 128, 85, 0.35);
+  --output-on-text: #115e3e;
+  --fader-track: #d9ddd6;
+  --fader-thumb: #181b19;
+  --fader-thumb-border: rgba(255, 255, 255, 0.8);
+  --scroll-track: #f2f3f0;
+  --scroll-thumb: #cdd2c9;
+  --scroll-thumb-hover: #aeb5aa;
+  --inset-highlight: rgba(255, 255, 255, 0.7);
+  --tile-shadow: 0 1px 2px rgba(20, 23, 21, 0.04);
+  color-scheme: light;
+}
+
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: #0b0c0e;
-  color: #f4f4f5;
-  caret-color: #93b4f5;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  caret-color: var(--accent);
   font-family: 'Segoe UI Variable', 'Segoe UI', 'Leelawadee UI', system-ui, -apple-system, sans-serif;
 }
 
 ::selection {
-  background-color: rgba(59, 111, 216, 0.35);
-  color: #f4f4f5;
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
 }
 
 .bento-tile {
-  background-color: #141519;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 var(--inset-highlight), var(--tile-shadow);
 }
 
 .bento-focus {
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b9bff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141519];
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-surface)];
 }
 
 @keyframes led-blink {
@@ -61,6 +138,30 @@ body,
   animation-iteration-count: infinite;
 }
 
+.mixer-fader {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+.mixer-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--fader-thumb);
+  border: 1px solid var(--fader-thumb-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.mixer-fader::-webkit-slider-thumb:hover {
+  transform: scaleY(1.06);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -77,14 +178,14 @@ body,
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0c0e;
+  background: var(--scroll-track);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2a2d36;
+  background: var(--scroll-thumb);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3a3e4b;
+  background: var(--scroll-thumb-hover);
 }

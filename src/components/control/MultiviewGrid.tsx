@@ -123,30 +123,30 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
       onDragOver={handleGridDragOver}
       onDragLeave={handleGridDragLeave}
       onDrop={handleGridDrop}
-      className={`bento-tile relative flex min-h-0 flex-1 flex-col rounded-2xl p-4 transition duration-150 ease-out ${
-        isDraggingGrid ? 'ring-2 ring-[#3b6fd8]' : ''
+      className={`bento-tile relative flex min-h-0 flex-1 flex-col rounded-2xl p-3.5 transition duration-150 ease-out ${
+        isDraggingGrid ? 'ring-2 ring-[var(--accent)]' : ''
       }`}
     >
       {isDraggingGrid ? (
-        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#6b9bff] bg-[#0b0c0e]/85 text-center backdrop-blur-sm">
-          <Upload className="h-7 w-7 text-[#6b9bff]" aria-hidden="true" />
-          <p className="text-sm font-semibold text-zinc-100">
+        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[var(--accent)] bg-[var(--bg-canvas)]/90 text-center backdrop-blur-sm">
+          <Upload className="h-7 w-7 text-[var(--accent)]" aria-hidden="true" />
+          <p className="text-sm font-semibold text-[var(--text-primary)]">
             {dragTargetSourceId
               ? 'วางเพื่อเพิ่มไฟล์ลงใน Playlist นี้'
               : 'วางไฟล์รูปภาพหรือวิดีโอที่นี่เพื่อสร้าง Source ใหม่'}
           </p>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-[var(--text-secondary)]">
             รองรับ MP4, MOV, WebM, PNG, JPG, GIF
           </p>
         </div>
       ) : null}
       {/* Header Row */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.07] pb-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
         <div className="flex items-baseline gap-2">
-          <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
+          <h2 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
             Input Sources
           </h2>
-          <span className="text-xs font-medium tabular-nums text-zinc-400">
+          <span className="text-xs font-medium tabular-nums text-[var(--text-muted)]">
             ({sources.length})
           </span>
         </div>
@@ -154,7 +154,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           {/* Card Size Control */}
           <div
-            className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1e24] px-2 py-1"
+            className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-control)] px-2 py-1"
             title="ปรับขนาดการ์ด Source"
           >
             <button
@@ -162,7 +162,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
               aria-label="ย่อขนาดจอ Source"
               title="ย่อขนาดจอ Source"
               onClick={() => onChangeCardWidthPx(Math.max(120, cardWidthPx - 25))}
-              className="bento-focus cursor-pointer rounded p-0.5 text-zinc-400 transition duration-150 ease-out hover:bg-[#252830] hover:text-zinc-100"
+              className="bento-focus cursor-pointer rounded p-0.5 text-[var(--text-secondary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]"
             >
               <Minus className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -174,14 +174,14 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
               step={15}
               value={Math.max(120, Math.min(360, cardWidthPx))}
               onChange={(e) => onChangeCardWidthPx(Number(e.target.value))}
-              className="bento-focus h-1 w-16 cursor-pointer accent-[#6b9bff] sm:w-20"
+              className="bento-focus h-1 w-14 cursor-pointer accent-[var(--accent)] sm:w-16"
             />
             <button
               type="button"
               aria-label="ขยายขนาดจอ Source"
               title="ขยายขนาดจอ Source"
               onClick={() => onChangeCardWidthPx(Math.min(360, cardWidthPx + 25))}
-              className="bento-focus cursor-pointer rounded p-0.5 text-zinc-400 transition duration-150 ease-out hover:bg-[#252830] hover:text-zinc-100"
+              className="bento-focus cursor-pointer rounded p-0.5 text-[var(--text-secondary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]"
             >
               <Plus className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -189,7 +189,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
 
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
               aria-hidden="true"
             />
             <input
@@ -198,14 +198,14 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
               value={searchQuery}
               onChange={(e) => onChangeSearch(e.target.value)}
               placeholder="ค้นหา..."
-              className="bento-focus w-32 rounded-xl border border-white/[0.08] bg-[#1c1e24] py-1.5 pl-8 pr-3 text-xs text-zinc-100 placeholder:text-zinc-500 sm:w-40"
+              className="bento-focus w-28 rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:w-32"
             />
           </div>
 
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="bento-focus flex cursor-pointer items-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1e24] px-3 py-1.5 text-xs font-medium text-zinc-200 transition duration-150 ease-out hover:bg-[#252830] hover:text-white"
+            className="bento-focus flex cursor-pointer items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)]"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>เพิ่ม</span>
@@ -216,11 +216,11 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
       {/* Sources Grid */}
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {sources.length === 0 ? (
-          <div className="flex h-full min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-white/10 py-10 text-center">
-            <p className="text-sm font-medium text-zinc-300">
+          <div className="flex h-full min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-control)] py-10 text-center">
+            <p className="text-sm font-medium text-[var(--text-primary)]">
               ไม่พบ Source ที่ตรงกับการค้นหา
             </p>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
               ลองล้างคำค้นหา หรือกดปุ่ม &ldquo;เพิ่ม Source&rdquo; ด้านบน
             </p>
           </div>
@@ -240,15 +240,16 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
               const isSelected = source.id === selectedSourceId;
               const meta = TYPE_META[source.type];
 
-              let borderClass = 'border-white/[0.07] hover:border-white/20';
+              let borderClass =
+                'border-[var(--border-subtle)] hover:border-[var(--border-control)]';
               if (dragTargetSourceId === source.id) {
-                borderClass = 'border-[#6b9bff] ring-2 ring-[#6b9bff]/60';
+                borderClass = 'border-[var(--accent)] ring-2 ring-[var(--accent)]/50';
               } else if (isLive) {
-                borderClass = 'border-[#c93737]/80 ring-1 ring-[#c93737]/50';
+                borderClass = 'border-[#cf3636] ring-1 ring-[#cf3636]/45';
               } else if (isPreview) {
-                borderClass = 'border-[#1f8a5b]/80 ring-1 ring-[#1f8a5b]/50';
+                borderClass = 'border-[#158f5f] ring-1 ring-[#158f5f]/45';
               } else if (isSelected) {
-                borderClass = 'border-zinc-400/50';
+                borderClass = 'border-[var(--accent)]';
               }
 
               return (
@@ -278,7 +279,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                       onDropMediaFiles(dropped, source.id);
                     }
                   }}
-                  className={`flex flex-col overflow-hidden rounded-xl border bg-[#191b20] transition duration-150 ease-out ${borderClass}`}
+                  className={`flex flex-col overflow-hidden rounded-xl border bg-[var(--bg-card)] transition duration-150 ease-out ${borderClass}`}
                 >
                   {/* Live Thumbnail Viewport */}
                   <button
@@ -330,7 +331,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
 
                   {/* Card Footer */}
                   <div
-                    className={`flex items-center justify-between gap-1.5 border-t border-white/[0.06] ${
+                    className={`flex items-center justify-between gap-1.5 border-t border-[var(--border-subtle)] ${
                       cardWidthPx <= 200 ? 'px-2 py-1.5' : 'px-3 py-2'
                     }`}
                   >
@@ -339,11 +340,11 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                       onClick={() => onActivateSource(source.id)}
                       className="bento-focus min-w-0 flex-1 cursor-pointer rounded text-left"
                     >
-                      <div className="truncate text-xs font-medium text-zinc-100">
+                      <div className="truncate text-xs font-medium text-[var(--text-primary)]">
                         {source.name}
                       </div>
                       {cardWidthPx > 200 ? (
-                        <div className="truncate text-[11px] text-zinc-400">
+                        <div className="truncate text-[11px] text-[var(--text-secondary)]">
                           {source.type === 'media' &&
                             `${source.media?.items.length ?? 0} ไฟล์ใน Playlist`}
                           {source.type === 'camera' && (source.camera?.deviceLabel || 'Camera')}
@@ -371,7 +372,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                           type="button"
                           onClick={() => onInteractBrowser(source)}
                           title="เปิดหน้าต่างควบคุมเว็บ / เล่น YouTube"
-                          className="bento-focus flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#252830] px-2 py-1 text-[10px] font-medium text-zinc-100 transition duration-150 ease-out hover:bg-[#30343f]"
+                          className="bento-focus flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-control)] px-2 py-1 text-[10px] font-medium text-[var(--text-primary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)]"
                         >
                           <MousePointerClick className="h-3 w-3" aria-hidden="true" />
                           <span>ควบคุม</span>
@@ -400,10 +401,10 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                               onClick={() => onToggleSourceLoop(source.id)}
                               className={`bento-focus cursor-pointer rounded-lg p-1.5 transition duration-150 ease-out ${
                                 isOne
-                                  ? 'bg-[#3b6fd8]/25 text-[#93b4f5]'
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
                                   : isAll
-                                  ? 'bg-[#1f8a5b]/20 text-emerald-300'
-                                  : 'text-zinc-500 hover:bg-[#252830] hover:text-zinc-200'
+                                  ? 'bg-[var(--output-on-bg)] text-[var(--output-on-text)]'
+                                  : 'text-[var(--text-muted)] hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]'
                               }`}
                             >
                               {isOne ? (
@@ -429,8 +430,8 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                           onClick={() => onToggleSourceMute(source.id)}
                           className={`bento-focus cursor-pointer rounded-lg p-1.5 transition duration-150 ease-out ${
                             source.muted
-                              ? 'bg-[#c93737]/20 text-red-300'
-                              : 'text-zinc-400 hover:bg-[#252830] hover:text-zinc-100'
+                              ? 'bg-[#cf3636]/20 text-[#cf3636]'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]'
                           }`}
                         >
                           {source.muted ? (
@@ -450,7 +451,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                           aria-label={`รีเฟรช ${source.name}`}
                           title="รีเฟรชสัญญาณ"
                           onClick={() => onRefreshSource(source.id)}
-                          className="bento-focus cursor-pointer rounded-lg p-1.5 text-zinc-400 transition duration-150 ease-out hover:bg-[#252830] hover:text-zinc-100"
+                          className="bento-focus cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]"
                         >
                           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -461,7 +462,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                         aria-label={`แก้ไข ${source.name}`}
                         title="แก้ไข Source"
                         onClick={() => onSelectSourceForEdit(source)}
-                        className="bento-focus cursor-pointer rounded-lg p-1.5 text-zinc-400 transition duration-150 ease-out hover:bg-[#252830] hover:text-zinc-100"
+                        className="bento-focus cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -472,7 +473,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                           aria-label={`ลบ ${source.name}`}
                           title="ลบ Source"
                           onClick={() => onDeleteSource(source.id)}
-                          className="bento-focus ml-1 cursor-pointer rounded-lg p-1.5 text-zinc-500 transition duration-150 ease-out hover:bg-[#c93737]/20 hover:text-red-300"
+                          className="bento-focus ml-1 cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition duration-150 ease-out hover:bg-[#cf3636]/20 hover:text-[#cf3636]"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>

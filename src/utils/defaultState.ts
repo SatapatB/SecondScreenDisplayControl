@@ -30,6 +30,8 @@ export function createDefaultState(): StudioState {
     selectedDisplayId: null,
     sourceCardWidthPx: 210,
     stageMonitorSize: 'md',
+    stageMonitorScale: 75,
+    theme: 'dark',
     timer: {
       mode: 'countdown',
       configuredMs: defaultConfiguredMs,

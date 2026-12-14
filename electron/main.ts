@@ -75,12 +75,18 @@ function getViewUrl(view: 'control' | 'output'): string | null {
 }
 
 function loadView(win: BrowserWindow, view: 'control' | 'output'): void {
+  const previewTheme = process.env.LED_PREVIEW_THEME;
   const devUrl = getViewUrl(view);
   if (devUrl) {
-    void win.loadURL(devUrl);
+    const extra = previewTheme ? `&previewTheme=${encodeURIComponent(previewTheme)}` : '';
+    void win.loadURL(`${devUrl}${extra}`);
   } else {
     const indexPath = path.join(__dirname, '..', 'dist', 'index.html');
-    void win.loadFile(indexPath, { query: { view } });
+    const query: Record<string, string> = { view };
+    if (previewTheme && view === 'control') {
+      query.previewTheme = previewTheme;
+    }
+    void win.loadFile(indexPath, { query });
   }
 }
 
