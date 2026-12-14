@@ -25,6 +25,20 @@ import type {
 import { extractDroppedMediaFiles, resolveMediaLoopMode } from '../../utils/mediaUrl';
 import { MediaThumbnail } from '../MediaThumbnail';
 
+const ANALOG_CAPTURE_RE = /aver|polaris|volar|analog|ezmaker|tv\s*tuner|av\s*capture/i;
+const CAPTURE_PRIORITY_RE =
+  /aver|polaris|volar|analog|capture|ezmaker|elgato|blackmagic|magewell|usb\s*video/i;
+
+function stripUsbVidPid(label: string): string {
+  return label
+    .replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '')
+    .trim();
+}
+
+function isAnalogCaptureLabel(label: string): boolean {
+  return ANALOG_CAPTURE_RE.test(label);
+}
+
 interface AddEditSourceModalProps {
   isOpen: boolean;
   editingSource: StudioSource | null;
@@ -163,11 +177,48 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
     setLoadingDshow(true);
     setDshowDialogMsg('');
     try {
-      const list = await window.ledApi.listDshowDevices();
-      setDshowDevices(list);
-      if (!dshowDeviceName && list.length > 0) {
+      const [dshowList, mediaDevices] = await Promise.all([
+        window.ledApi.listDshowDevices(),
+        navigator.mediaDevices.enumerateDevices().catch(() => []),
+      ]);
+
+      const merged: DshowDeviceInfo[] = [];
+      const seenLower = new Set<string>();
+
+      for (const dev of dshowList) {
+        const clean = stripUsbVidPid(dev.name);
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (!seenLower.has(key)) {
+          seenLower.add(key);
+          merged.push({ ...dev, name: clean });
+        }
+      }
+
+      for (const md of mediaDevices) {
+        if (md.kind !== 'videoinput' || !md.label) continue;
+        const clean = stripUsbVidPid(md.label);
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (!seenLower.has(key)) {
+          seenLower.add(key);
+          merged.push({ name: clean });
+        }
+      }
+
+      const sorted = merged
+        .map((dev, idx) => ({
+          dev,
+          idx,
+          priority: CAPTURE_PRIORITY_RE.test(dev.name) ? 0 : 1,
+        }))
+        .sort((a, b) => a.priority - b.priority || a.idx - b.idx)
+        .map((entry) => entry.dev);
+
+      setDshowDevices(sorted);
+      if (!dshowDeviceName.trim() && sorted.length > 0) {
         const preferred =
-          list.find((d) => /aver|volar|analog|capture|av|usb/i.test(d.name)) ?? list[0];
+          sorted.find((d) => CAPTURE_PRIORITY_RE.test(d.name)) ?? sorted[0];
         setDshowDeviceName(preferred.name);
       }
     } finally {
@@ -562,21 +613,44 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   ไม่พบกล้องหรือ Capture Card ที่เชื่อมต่ออยู่
                 </p>
               ) : (
-                <select
-                  value={cameraId}
-                  onChange={(e) => {
-                    const selected = cameras.find((c) => c.deviceId === e.target.value);
-                    setCameraId(e.target.value);
-                    setCameraLabel(selected?.label || 'Camera');
-                  }}
-                  className="bento-focus w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-2 text-sm text-[var(--text-primary)]"
-                >
-                  {cameras.map((cam, idx) => (
-                    <option key={cam.deviceId} value={cam.deviceId} className="bg-[var(--bg-dropdown)]">
-                      {cam.label || `Camera Device ${idx + 1}`}
-                    </option>
-                  ))}
-                </select>
+                <>
+                  <select
+                    value={cameraId}
+                    onChange={(e) => {
+                      const selected = cameras.find((c) => c.deviceId === e.target.value);
+                      setCameraId(e.target.value);
+                      setCameraLabel(selected?.label || 'Camera');
+                    }}
+                    className="bento-focus w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                  >
+                    {cameras.map((cam, idx) => (
+                      <option key={cam.deviceId} value={cam.deviceId} className="bg-[var(--bg-dropdown)]">
+                        {cam.label || `Camera Device ${idx + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                  {isAnalogCaptureLabel(cameraLabel) ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2.5">
+                      <p className="text-xs leading-relaxed text-[var(--text-primary)]">
+                        อุปกรณ์นี้เป็นการ์ด <span className="font-semibold">Analog AV</span> ซึ่งต้องเปิดผ่านโหมด <span className="font-semibold">Analog AV / DirectShow</span> เพื่อเลือกสายเหลือง (Composite)
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cleaned = stripUsbVidPid(cameraLabel);
+                          setType('dshow');
+                          setDshowDeviceName(cleaned);
+                          if (!name.trim() && cleaned) {
+                            setName(cleaned);
+                          }
+                        }}
+                        className="bento-focus cursor-pointer rounded-lg bg-[var(--cta-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--cta-fg)] transition hover:bg-[var(--cta-hover)]"
+                      >
+                        สลับไปใช้ Analog AV / DirectShow
+                      </button>
+                    </div>
+                  ) : null}
+                </>
               )}
             </div>
           ) : null}
@@ -710,6 +784,12 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   onChange={(e) => setDshowDeviceName(e.target.value)}
                   className="bento-focus w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-2 text-sm text-[var(--text-primary)]"
                 >
+                  {dshowDeviceName.trim() &&
+                  !dshowDevices.some((d) => d.name === dshowDeviceName.trim()) ? (
+                    <option value={dshowDeviceName.trim()} className="bg-[var(--bg-dropdown)]">
+                      {dshowDeviceName.trim()}
+                    </option>
+                  ) : null}
                   {dshowDevices.map((dev) => (
                     <option key={dev.name} value={dev.name} className="bg-[var(--bg-dropdown)]">
                       {dev.name}

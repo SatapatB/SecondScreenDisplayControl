@@ -34,6 +34,7 @@ interface DshowSession {
   idleTimer: NodeJS.Timeout | null;
   lastStderrLines: string[];
   intentionallyStopped: boolean;
+  retriedWithoutPin: boolean;
 }
 
 const BOUNDARY = 'ledframe';
@@ -60,9 +61,19 @@ export function resolveFfmpegPath(): string {
   return 'ffmpeg';
 }
 
+const CAPTURE_CARD_PRIORITY_RE =
+  /aver|polaris|volar|analog|capture|ezmaker|elgato|blackmagic|magewell|usb\s*video/i;
+
+export function sanitizeDshowDeviceName(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '')
+    .trim();
+}
+
 function makeConfigKey(config: DshowSourceConfig): string {
   return JSON.stringify({
-    deviceName: config.deviceName,
+    deviceName: sanitizeDshowDeviceName(config.deviceName),
     crossbarPin: config.crossbarPin,
     videoStandard: config.videoStandard,
     deinterlace: Boolean(config.deinterlace),
@@ -75,27 +86,125 @@ function makeStreamUrl(sourceId: string): string | null {
 }
 
 function formatDshowError(rawLines: string[], deviceName: string): string {
-  const joined = rawLines.join('\n').trim();
+  const meaningfulLines = rawLines
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !/\[swscaler @/i.test(l) && !/deprecated pixel format/i.test(l));
+  const joined = meaningfulLines.join('\n');
   const lower = joined.toLowerCase();
+  const detail = meaningfulLines.slice(-1)[0];
 
   if (lower.includes('could not find video device') || lower.includes('no such file or directory')) {
-    return `ไม่พบอุปกรณ์ DirectShow "${deviceName}" — ตรวจสอบการเสียบ USB และไดรเวอร์`;
+    return `ไม่พบอุปกรณ์ DirectShow "${deviceName}" — ตรวจสอบการเสียบ USB และไดรเวอร์${
+      detail ? ` [${detail}]` : ''
+    }`;
   }
   if (
     lower.includes('in use') ||
     lower.includes('could not run filter') ||
     lower.includes('error opening input')
   ) {
-    return `ไม่สามารถเปิด "${deviceName}" (อาจถูกโปรแกรมอื่นใช้งานอยู่ หรือเลือก Pin Crossbar ไม่ตรง)`;
+    return `ไม่สามารถเปิด "${deviceName}" (อาจถูกโปรแกรมอื่นใช้งานอยู่ หรือเลือก Pin Crossbar ไม่ตรง)${
+      detail ? ` [${detail}]` : ''
+    }`;
   }
   if (lower.includes('crossbar') || lower.includes('pin')) {
-    return `ไม่สามารถเลือกขา Crossbar ที่กำหนดได้ — ลองเปลี่ยน Pin หรือเปิดหน้าต่าง Crossbar`;
+    return `ไม่สามารถเลือกขา Crossbar ที่กำหนดได้ — ลองเปลี่ยน Pin หรือเปิดหน้าต่าง Crossbar${
+      detail ? ` [${detail}]` : ''
+    }`;
   }
 
-  const lastUseful = rawLines.filter((l) => l.trim().length > 0).slice(-1)[0];
-  return lastUseful
-    ? `เปิด "${deviceName}" ไม่สำเร็จ: ${lastUseful}`
+  return detail
+    ? `เปิด "${deviceName}" ไม่สำเร็จ: ${detail}`
     : `ไม่สามารถรับสัญญาณภาพจาก "${deviceName}" ได้`;
+}
+
+export function parseDshowDeviceList(stderrText: string): DshowDeviceInfo[] {
+  const lines = stderrText.split(/\r?\n/);
+  const results: DshowDeviceInfo[] = [];
+  const seenNames = new Set<string>();
+  let inLegacyVideoSection = false;
+  let lastEntryKept = false;
+  let lastEntryWasNone = false;
+
+  for (const line of lines) {
+    if (/DirectShow video devices/i.test(line)) {
+      inLegacyVideoSection = true;
+      lastEntryKept = false;
+      lastEntryWasNone = false;
+      continue;
+    }
+    if (/DirectShow audio devices/i.test(line)) {
+      inLegacyVideoSection = false;
+      lastEntryKept = false;
+      lastEntryWasNone = false;
+      continue;
+    }
+
+    // FFmpeg v5+: [dshow @ ...] "Device Name" (video | audio | none | video, audio)
+    const v5Match = line.match(/\]\s+"([^"]+)"\s+\(([^)]+)\)/i);
+    if (v5Match) {
+      const name = v5Match[1].trim();
+      const kind = v5Match[2].toLowerCase().trim();
+      const isVideoOrUnknown = kind.includes('video') || kind === 'none';
+
+      if (isVideoOrUnknown && name && !seenNames.has(name)) {
+        seenNames.add(name);
+        results.push({ name });
+        lastEntryKept = true;
+        lastEntryWasNone = kind === 'none';
+      } else {
+        lastEntryKept = false;
+        lastEntryWasNone = false;
+      }
+      continue;
+    }
+
+    // Alternative name line immediately following a kept device
+    const altMatch = line.match(/Alternative name\s+"([^"]+)"/i);
+    if (altMatch && lastEntryKept && results.length > 0) {
+      const altName = altMatch[1].trim();
+      // Filter out DirectShow Audio Input Category GUID (CLSID_AudioInputDeviceCategory) for (none) entries
+      if (lastEntryWasNone && /33d9a762/i.test(altName)) {
+        const removed = results.pop();
+        if (removed) {
+          seenNames.delete(removed.name);
+        }
+      } else if (!results[results.length - 1].alternativeName) {
+        results[results.length - 1].alternativeName = altName;
+      }
+      lastEntryKept = false;
+      lastEntryWasNone = false;
+      continue;
+    }
+
+    // FFmpeg v4 legacy section parsing
+    if (inLegacyVideoSection) {
+      const legacyMatch = line.match(/\]\s+"([^"]+)"\s*$/);
+      if (legacyMatch) {
+        const name = legacyMatch[1].trim();
+        if (name && !seenNames.has(name)) {
+          seenNames.add(name);
+          results.push({ name });
+          lastEntryKept = true;
+          lastEntryWasNone = false;
+        }
+        continue;
+      }
+    }
+
+    lastEntryKept = false;
+    lastEntryWasNone = false;
+  }
+
+  // Sort capture cards before built-in webcams while keeping relative order within each group
+  return results
+    .map((item, idx) => ({
+      item,
+      idx,
+      priority: CAPTURE_CARD_PRIORITY_RE.test(item.name) ? 0 : 1,
+    }))
+    .sort((a, b) => a.priority - b.priority || a.idx - b.idx)
+    .map((entry) => entry.item);
 }
 
 export function listDshowDevices(): Promise<DshowDeviceInfo[]> {
@@ -121,55 +230,7 @@ export function listDshowDevices(): Promise<DshowDeviceInfo[]> {
       if (settled) return;
       settled = true;
       clearTimeout(timeoutId);
-
-      const lines = stderrText.split(/\r?\n/);
-      const results: DshowDeviceInfo[] = [];
-      const seenNames = new Set<string>();
-      let inLegacyVideoSection = false;
-
-      for (const line of lines) {
-        if (/DirectShow video devices/i.test(line)) {
-          inLegacyVideoSection = true;
-          continue;
-        }
-        if (/DirectShow audio devices/i.test(line)) {
-          inLegacyVideoSection = false;
-          continue;
-        }
-
-        // FFmpeg v5+: [dshow @ ...] "Device Name" (video)
-        const v5Match = line.match(/\]\s+"([^"]+)"\s+\((video|audio|none)\)/i);
-        if (v5Match) {
-          const name = v5Match[1].trim();
-          const kind = v5Match[2].toLowerCase();
-          if (kind === 'video' && name && !seenNames.has(name)) {
-            seenNames.add(name);
-            results.push({ name });
-          }
-          continue;
-        }
-
-        // Alternative name line immediately following a listed device
-        const altMatch = line.match(/Alternative name\s+"([^"]+)"/i);
-        if (altMatch && results.length > 0 && !results[results.length - 1].alternativeName) {
-          results[results.length - 1].alternativeName = altMatch[1].trim();
-          continue;
-        }
-
-        // FFmpeg v4 legacy section parsing
-        if (inLegacyVideoSection) {
-          const legacyMatch = line.match(/\]\s+"([^"]+)"\s*$/);
-          if (legacyMatch) {
-            const name = legacyMatch[1].trim();
-            if (name && !seenNames.has(name)) {
-              seenNames.add(name);
-              results.push({ name });
-            }
-          }
-        }
-      }
-
-      resolve(results);
+      resolve(parseDshowDeviceList(stderrText));
     };
 
     const timeoutId = setTimeout(() => {
@@ -317,10 +378,14 @@ function stopSessionProcess(session: DshowSession): void {
   }
 }
 
-function startFfmpegForSession(session: DshowSession): void {
+function startFfmpegForSession(session: DshowSession, skipCrossbarPin = false): void {
   stopSessionProcess(session);
 
-  const deviceName = session.config.deviceName.trim();
+  if (!skipCrossbarPin) {
+    session.retriedWithoutPin = false;
+  }
+
+  const deviceName = sanitizeDshowDeviceName(session.config.deviceName);
   if (!deviceName) {
     session.status = 'error';
     session.error = 'ยังไม่ได้ระบุชื่ออุปกรณ์ DirectShow';
@@ -334,10 +399,10 @@ function startFfmpegForSession(session: DshowSession): void {
     '-f',
     'dshow',
     '-rtbufsize',
-    '64M',
+    '128M',
   ];
 
-  if (Number.isFinite(session.config.crossbarPin) && session.config.crossbarPin >= 0) {
+  if (!skipCrossbarPin && Number.isFinite(session.config.crossbarPin) && session.config.crossbarPin >= 0) {
     args.push('-crossbar_video_input_pin_number', String(session.config.crossbarPin));
   }
 
@@ -353,7 +418,20 @@ function startFfmpegForSession(session: DshowSession): void {
     args.push('-vf', 'yadif=0:-1:0');
   }
 
-  args.push('-an', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-q:v', '5', '-r', '25', 'pipe:1');
+  args.push(
+    '-an',
+    '-f',
+    'image2pipe',
+    '-pix_fmt',
+    'yuvj420p',
+    '-vcodec',
+    'mjpeg',
+    '-q:v',
+    '5',
+    '-r',
+    '25',
+    'pipe:1'
+  );
 
   session.frameBuffer = Buffer.alloc(0);
   session.lastStderrLines = [];
@@ -431,6 +509,18 @@ function startFfmpegForSession(session: DshowSession): void {
   proc.on('close', () => {
     if (session.proc !== proc) return;
     session.proc = null;
+    if (
+      !session.intentionallyStopped &&
+      session.clients.size > 0 &&
+      !session.lastFrame &&
+      !skipCrossbarPin &&
+      session.config.crossbarPin >= 0 &&
+      !session.retriedWithoutPin
+    ) {
+      session.retriedWithoutPin = true;
+      startFfmpegForSession(session, true);
+      return;
+    }
     if (!session.intentionallyStopped && session.clients.size > 0) {
       session.status = 'error';
       session.error = formatDshowError(session.lastStderrLines, deviceName);
@@ -463,6 +553,7 @@ export async function ensureDshowStream(
       idleTimer: null,
       lastStderrLines: [],
       intentionallyStopped: false,
+      retriedWithoutPin: false,
     };
     sessions.set(sourceId, session);
     startFfmpegForSession(session);
@@ -518,7 +609,7 @@ export async function openDshowDialog(
   deviceName: string,
   dialogType: 'crossbar' | 'video'
 ): Promise<{ ok: boolean; error?: string }> {
-  const cleanName = deviceName.trim();
+  const cleanName = sanitizeDshowDeviceName(deviceName);
   if (!cleanName) {
     return { ok: false, error: 'กรุณาเลือกอุปกรณ์ก่อนเปิดหน้าต่างตั้งค่า' };
   }
@@ -526,7 +617,10 @@ export async function openDshowDialog(
   // Pause any active ffmpeg process holding the same capture device
   const pausedSessions: DshowSession[] = [];
   for (const s of sessions.values()) {
-    if ((s.sourceId === sourceId || s.config.deviceName.trim() === cleanName) && s.proc) {
+    if (
+      (s.sourceId === sourceId || sanitizeDshowDeviceName(s.config.deviceName) === cleanName) &&
+      s.proc
+    ) {
       stopSessionProcess(s);
       pausedSessions.push(s);
     }

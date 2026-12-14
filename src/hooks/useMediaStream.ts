@@ -26,7 +26,7 @@ function buildDesktopConstraints(sourceId: string): MediaStreamConstraints {
 function formatCameraError(err: unknown): Error {
   const name = err instanceof Error ? err.name : '';
   if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return new Error('อุปกรณ์กำลังถูกใช้งานโดยโปรแกรมอื่น หรือไม่รองรับการเปิดพร้อมกัน');
+    return new Error('อุปกรณ์กำลังถูกใช้งานโดยโปรแกรมอื่น หรือการ์ด Analog AV ต้องใช้โหมด Analog AV / DirectShow แทน');
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') {
     return new Error('ไม่พบอุปกรณ์ หรือการ์ดไม่รองรับรูปแบบสัญญาณนี้');

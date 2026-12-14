@@ -4,6 +4,17 @@
 
 ---
 
+## [1.0.14] - 2026-12-14
+
+### Fixed
+- **แก้ไขการตรวจจับการ์ด `AVerMedia USB Polaris Analog Capture` (และอุปกรณ์ DirectShow ที่รายงานเป็น `(none)` / `(video, audio)`)**:
+  - แก้ตัวอ่านรายการอุปกรณ์ DirectShow ใน FFmpeg ให้รองรับการ์ดจับภาพ WDM / Hybrid ที่รายงานชนิดเป็น `(none)` หรือ `(video, audio)` แทนที่จะเห็นเฉพาะ `(video)` (และคัดแยกอุปกรณ์ที่เป็นเสียงล้วนออกอัตโนมัติ) พร้อมจัดเรียงให้การ์ด Capture แสดงอยู่ลำดับแรก
+  - ผสานรายชื่ออุปกรณ์จากระบบกล้องของ Chromium เข้ากับรายการ DirectShow (พร้อมตัดรหัส USB VID:PID เช่น `(07ca:1831)` ออกให้อัตโนมัติ) ทำให้เลือก `AVerMedia USB Polaris Analog Capture` ได้จาก Dropdown ทันที
+  - เพิ่มความเสถียรของ MJPEG DirectShow (`-rtbufsize 128M`, `-pix_fmt yuvj420p`) และเพิ่มระบบสำรองอัตโนมัติหากการ์ดไม่รองรับ Flag เลือก Pin ของ FFmpeg รวมถึงแสดงข้อความ error จริงจากไดรเวอร์ DirectShow
+- **เพิ่มปุ่มสลับโหมดใน 1 คลิก** ในแท็บ `Camera / HDMI Card`: เมื่อผู้ใช้เลือกการ์ด Analog AV / AVerMedia ให้แสดงแถบแนะนำและปุ่ม **"สลับไปใช้ Analog AV / DirectShow"** ที่ย้ายชื่อการ์ดมาให้ทันที (และปรับข้อความแจ้งเตือน `NotReadableError` ให้แนะนำโหมด DirectShow)
+
+---
+
 ## [1.0.13] - 2026-12-14
 
 ### Fixed
