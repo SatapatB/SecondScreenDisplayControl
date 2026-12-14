@@ -247,7 +247,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
               } else if (isLive) {
                 borderClass = 'border-[#cf3636] ring-1 ring-[#cf3636]/45';
               } else if (isPreview) {
-                borderClass = 'border-[#158f5f] ring-1 ring-[#158f5f]/45';
+                borderClass = 'border-[var(--accent)] ring-1 ring-[var(--accent)]/45';
               } else if (isSelected) {
                 borderClass = 'border-[var(--accent)]';
               }
@@ -321,7 +321,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                           </span>
                         ) : null}
                         {isPreview && !isLive ? (
-                          <span className="rounded-md bg-[#1f8a5b] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white">
+                          <span className="rounded-md bg-[var(--cta-bg)] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[var(--cta-fg)]">
                             PVW
                           </span>
                         ) : null}

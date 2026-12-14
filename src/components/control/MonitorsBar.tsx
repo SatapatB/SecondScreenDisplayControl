@@ -214,14 +214,14 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
           {/* Preview Monitor */}
           <div className="flex w-full min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex items-center gap-1.5 px-0.5 text-xs">
-              <span className="rounded-md bg-[#158f5f] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+              <span className="rounded-md bg-[var(--cta-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--cta-fg)]">
                 PREVIEW
               </span>
               <span className="truncate font-medium text-[var(--text-secondary)]">
                 {previewSource?.name ?? 'ยังไม่เลือก'}
               </span>
             </div>
-            <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[#158f5f]/65 bg-black">
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[var(--accent)] bg-black">
               <StageCanvas
                 source={previewSource}
                 role="monitor"
@@ -244,11 +244,13 @@ export const MonitorsBar: React.FC<MonitorsBarProps> = ({
           <button
             type="button"
             onClick={onTake}
-            className="bento-focus flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#158f5f] px-3.5 py-2.5 text-xs font-semibold text-white transition duration-150 ease-out hover:bg-[#1aa36d]"
+            className="bento-focus flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--cta-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--cta-fg)] transition duration-150 ease-out hover:bg-[var(--cta-hover)]"
           >
             <span>TAKE</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            <span className="rounded bg-black/25 px-1.5 py-0.5 text-[10px]">Space</span>
+            <span className="rounded bg-black/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--cta-fg)]">
+              Space
+            </span>
           </button>
 
           {/* Program Monitor */}

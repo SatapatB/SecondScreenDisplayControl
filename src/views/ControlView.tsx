@@ -1061,7 +1061,7 @@ export const ControlView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span
                   className={`h-2 w-2 shrink-0 rounded-full ${
-                    outputStatus.open ? 'bg-[#158f5f]' : 'bg-[var(--text-muted)]'
+                    outputStatus.open ? 'bg-[var(--accent)]' : 'bg-[var(--text-muted)]'
                   }`}
                   aria-hidden="true"
                 />

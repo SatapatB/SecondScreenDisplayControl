@@ -574,7 +574,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                                   {item.kind}
                                 </span>
                                 {active ? (
-                                  <span className="rounded bg-[var(--accent)] px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                                  <span className="rounded bg-[var(--accent)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent-fg)]">
                                     กำลังเล่น
                                   </span>
                                 ) : null}
@@ -655,7 +655,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                                 {idx + 1}
                               </span>
                               {active ? (
-                                <span className="absolute bottom-1.5 left-1.5 rounded bg-[var(--accent)] px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                                <span className="absolute bottom-1.5 left-1.5 rounded bg-[var(--accent)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent-fg)]">
                                   กำลังเล่น
                                 </span>
                               ) : null}

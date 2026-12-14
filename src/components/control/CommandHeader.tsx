@@ -65,7 +65,7 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
             <span className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
               LED Studio
             </span>
-            <span className="text-[11px] font-medium text-[var(--text-muted)]">v1.0.10</span>
+            <span className="text-[11px] font-medium text-[var(--text-muted)]">v1.0.11</span>
           </div>
         </div>
 
@@ -185,7 +185,7 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
             }`}
           >
             {studioMode ? (
-              <span className="h-1.5 w-1.5 rounded-full bg-[#158f5f]" aria-hidden="true" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
             ) : null}
             <span>Studio</span>
           </button>
@@ -240,7 +240,7 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
         >
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              remoteStatus.running ? 'bg-[#158f5f]' : 'bg-[var(--text-muted)]'
+              remoteStatus.running ? 'bg-[var(--accent)]' : 'bg-[var(--text-muted)]'
             }`}
             aria-hidden="true"
           />

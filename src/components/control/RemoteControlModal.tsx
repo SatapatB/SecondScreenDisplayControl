@@ -125,7 +125,7 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
             <div className="flex items-center gap-2.5">
               <span
                 className={`h-2.5 w-2.5 rounded-full ${
-                  remoteStatus.running ? 'bg-[#249a68]' : 'bg-zinc-500'
+                  remoteStatus.running ? 'bg-[var(--accent)]' : 'bg-zinc-500'
                 }`}
                 aria-hidden="true"
               />
@@ -232,7 +232,7 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
                       >
                         {copied ? (
                           <>
-                            <Check className="h-3 w-3 text-[#249a68]" aria-hidden="true" />
+                            <Check className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
                             <span>คัดลอกแล้ว</span>
                           </>
                         ) : (
