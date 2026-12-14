@@ -216,6 +216,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 ไป
               </button>
             </div>
+            <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+              กดปุ่มเต็มจอในวิดีโอ (หรือกด F บน YouTube) เพื่อขยายเต็มเฉพาะกรอบ Source โดยไม่เต็มจอคอมพิวเตอร์ • กด Esc เพื่อออก
+            </p>
           </div>
         ) : null}
 
