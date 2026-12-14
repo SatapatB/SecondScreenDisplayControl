@@ -412,7 +412,7 @@ export const RemoteView: React.FC = () => {
             <button
               type="submit"
               disabled={authBusy || pinInput.length < 4}
-              className="bento-focus flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#3b6fd8] text-sm font-semibold text-white transition duration-150 ease-out hover:bg-[#4a7de3] disabled:cursor-not-allowed disabled:opacity-50"
+              className="bento-focus flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--cta-bg)] text-sm font-semibold text-[var(--cta-fg)] transition duration-150 ease-out hover:bg-[var(--cta-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Lock className="h-4 w-4" aria-hidden="true" />
               <span>{authBusy ? 'กำลังตรวจสอบ...' : 'เข้าสู่รีโมท'}</span>
@@ -438,7 +438,7 @@ export const RemoteView: React.FC = () => {
         <div className="flex min-w-0 items-center gap-2">
           <span
             className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-              connected ? 'bg-[#249a68]' : 'bg-[#c28a22]'
+              connected ? 'bg-[var(--accent)]' : 'bg-[#c9881c]'
             }`}
             title={connected ? 'เชื่อมต่อแล้ว' : 'กำลังเชื่อมต่อใหม่...'}
           />
@@ -460,8 +460,8 @@ export const RemoteView: React.FC = () => {
             onClick={() => void sendCommand({ type: 'toggleOutput' })}
             className={`flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition duration-150 ease-out ${
               outputStatus.open
-                ? 'border border-emerald-500/35 bg-[#121f1a] text-emerald-100'
-                : 'bg-[#3b6fd8] text-white'
+                ? 'border border-[var(--output-on-border)] bg-[var(--output-on-bg)] text-[var(--output-on-text)]'
+                : 'bg-[var(--cta-bg)] text-[var(--cta-fg)]'
             }`}
           >
             {outputStatus.open ? (
@@ -516,7 +516,7 @@ export const RemoteView: React.FC = () => {
             >
               {previewEnabled ? (
                 <>
-                  <Eye className="h-3 w-3 text-[#249a68]" aria-hidden="true" />
+                  <Eye className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
                   <span>พรีวิว: เปิด</span>
                 </>
               ) : (
@@ -552,7 +552,7 @@ export const RemoteView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void sendCommand({ type: 'take' })}
-                  className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1f8a5b] text-sm font-semibold text-white active:scale-[0.99]"
+                  className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--cta-bg)] text-sm font-semibold text-[var(--cta-fg)] active:scale-[0.99]"
                 >
                   <span>TAKE ขึ้นจอ LED</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -614,7 +614,7 @@ export const RemoteView: React.FC = () => {
                   onClick={() => void sendCommand({ type: 'toggleStudioMode' })}
                   className={`flex min-h-[42px] cursor-pointer items-center justify-center gap-1 rounded-xl border text-xs font-medium ${
                     studioState.studioMode
-                      ? 'border-[#1f8a5b]/60 bg-[#121f1a] text-emerald-200'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
                       : 'border-white/[0.08] bg-[#1c1e24] text-zinc-200'
                   }`}
                 >
@@ -658,7 +658,7 @@ export const RemoteView: React.FC = () => {
                     onClick={() =>
                       void sendCommand({ type: 'mediaTogglePlay', sourceId: liveSource.id })
                     }
-                    className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#3b6fd8] text-xs font-semibold text-white"
+                    className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--cta-bg)] text-xs font-semibold text-[var(--cta-fg)]"
                   >
                     {liveSource.media.isPlaying ? (
                       <>
@@ -689,7 +689,7 @@ export const RemoteView: React.FC = () => {
                     }
                     className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-xl border text-xs font-medium ${
                       liveMediaLoopMode !== 'off'
-                        ? 'border-[#3b6fd8]/50 bg-[#3b6fd8]/20 text-blue-200'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
                         : 'border-white/[0.08] bg-[#1c1e24] text-zinc-300'
                     }`}
                   >
@@ -727,7 +727,7 @@ export const RemoteView: React.FC = () => {
                           }
                           className={`flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition ${
                             active
-                              ? 'border-[#3b6fd8] bg-[#3b6fd8]/20 font-semibold text-white'
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-white'
                               : 'border-white/[0.08] bg-[#1c1e24] text-zinc-200'
                           }`}
                         >
@@ -742,7 +742,7 @@ export const RemoteView: React.FC = () => {
                               {item.kind}
                             </span>
                             {active ? (
-                              <span className="rounded bg-[#3b6fd8] px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                              <span className="rounded bg-[var(--cta-bg)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--cta-fg)]">
                                 เล่นอยู่
                               </span>
                             ) : null}
@@ -780,9 +780,9 @@ export const RemoteView: React.FC = () => {
                       }
                       className={`flex min-h-[68px] cursor-pointer flex-col justify-between rounded-xl border p-3 text-left transition duration-150 active:scale-[0.98] ${
                         isLive
-                          ? 'border-[#c93737] bg-[#c93737]/15'
+                          ? 'border-[#cf3636] bg-[#cf3636]/15'
                           : isPreview
-                          ? 'border-[#1f8a5b] bg-[#1f8a5b]/15'
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                           : 'border-white/[0.08] bg-[#1c1e24]'
                       }`}
                     >
@@ -794,11 +794,11 @@ export const RemoteView: React.FC = () => {
                           {sourceIcon(src.type)}
                         </span>
                         {isLive ? (
-                          <span className="rounded bg-[#c93737] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                          <span className="rounded bg-[#cf3636] px-1.5 py-0.5 text-[10px] font-semibold text-white">
                             LIVE
                           </span>
                         ) : isPreview ? (
-                          <span className="rounded bg-[#1f8a5b] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                          <span className="rounded bg-[var(--cta-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--cta-fg)]">
                             PVW
                           </span>
                         ) : null}
@@ -866,7 +866,7 @@ export const RemoteView: React.FC = () => {
                     type: studioState.timer.isRunning ? 'timerPause' : 'timerStart',
                   })
                 }
-                className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#3b6fd8] text-sm font-semibold text-white disabled:opacity-40"
+                className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--cta-bg)] text-sm font-semibold text-[var(--cta-fg)] disabled:opacity-40"
               >
                 {studioState.timer.isRunning ? (
                   <>
@@ -975,7 +975,7 @@ export const RemoteView: React.FC = () => {
                 onClick={() => void sendCommand({ type: 'overlayToggle', key: 'timerPip' })}
                 className={`min-h-[42px] cursor-pointer rounded-xl border text-xs font-semibold ${
                   studioState.overlays.timerPip.enabled
-                    ? 'border-[#3b6fd8] bg-[#3b6fd8]/20 text-blue-100'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
                     : 'border-white/[0.08] bg-[#1c1e24] text-zinc-300'
                 }`}
               >
@@ -1037,7 +1037,7 @@ export const RemoteView: React.FC = () => {
                   }
                   className={`flex min-h-[64px] cursor-pointer flex-col justify-between rounded-2xl border p-3.5 text-left ${
                     item.enabled
-                      ? 'border-[#3b6fd8] bg-[#3b6fd8]/15 text-white'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-white'
                       : 'border-white/[0.08] bg-[#141519] text-zinc-300'
                   }`}
                 >
@@ -1046,7 +1046,7 @@ export const RemoteView: React.FC = () => {
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                         item.enabled
-                          ? 'bg-[#3b6fd8] text-white'
+                          ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)]'
                           : 'bg-[#252830] text-zinc-400'
                       }`}
                     >
@@ -1129,7 +1129,7 @@ export const RemoteView: React.FC = () => {
                   tickerEditingRef.current = false;
                   void sendCommand({ type: 'overlayTickerText', text: tickerDraft });
                 }}
-                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl bg-[#3b6fd8] text-xs font-semibold text-white"
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl bg-[var(--cta-bg)] text-xs font-semibold text-[var(--cta-fg)]"
               >
                 ส่งข้อความขึ้นจอ
               </button>
@@ -1186,7 +1186,7 @@ export const RemoteView: React.FC = () => {
                     volume: Number(e.target.value),
                   })
                 }
-                className="h-3 w-full cursor-pointer accent-[#6b9bff]"
+                className="h-3 w-full cursor-pointer accent-[var(--accent)]"
               />
             </div>
 
@@ -1197,8 +1197,8 @@ export const RemoteView: React.FC = () => {
                 onClick={() => void sendCommand({ type: 'toggleOutput' })}
                 className={`flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold ${
                   outputStatus.open
-                    ? 'border border-emerald-500/35 bg-[#121f1a] text-emerald-100'
-                    : 'bg-[#3b6fd8] text-white'
+                    ? 'border border-[var(--output-on-border)] bg-[var(--output-on-bg)] text-[var(--output-on-text)]'
+                    : 'bg-[var(--cta-bg)] text-[var(--cta-fg)]'
                 }`}
               >
                 {outputStatus.open ? (
@@ -1249,7 +1249,7 @@ export const RemoteView: React.FC = () => {
               type="button"
               onClick={() => setTab(item.id)}
               className={`flex min-h-[56px] cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium transition duration-150 ${
-                active ? 'text-[#6b9bff]' : 'text-zinc-400'
+                active ? 'text-[var(--accent)]' : 'text-zinc-400'
               }`}
             >
               {item.icon}

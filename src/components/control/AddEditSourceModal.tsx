@@ -339,15 +339,15 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
         onSubmit={handleSubmit}
         className="bento-tile flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
-          <h3 className="text-base font-semibold text-zinc-100">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">
             {editingSource ? 'แก้ไข Input Source' : 'เพิ่ม Input Source ใหม่'}
           </h3>
           <button
             type="button"
             aria-label="ปิดหน้าต่าง"
             onClick={onClose}
-            className="bento-focus cursor-pointer rounded-lg p-1.5 text-zinc-400 transition duration-150 ease-out hover:bg-[#252830] hover:text-white"
+            className="bento-focus cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -357,7 +357,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
           {/* Source Type Picker */}
           {!editingSource ? (
             <div>
-              <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-zinc-400">
+              <label className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]">
                 ประเภทแหล่งสัญญาณ
               </label>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -368,15 +368,15 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                     onClick={() => setType(item.type)}
                     className={`bento-focus flex cursor-pointer flex-col items-start gap-1 rounded-xl border p-3 text-left transition duration-150 ease-out ${
                       type === item.type
-                        ? 'border-[#3b6fd8] bg-[#252830] text-white'
-                        : 'border-white/[0.07] bg-[#191b20] text-zinc-300 hover:border-white/20'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--border-control)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-bold">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
                       {item.icon}
                       <span>{item.label}</span>
                     </div>
-                    <span className="text-[11px] text-zinc-400">{item.desc}</span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">{item.desc}</span>
                   </button>
                 ))}
               </div>
@@ -385,7 +385,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
 
           {/* Source Name */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
               ชื่อ Source (แสดงบนปุ่มสลับจอ)
             </label>
             <input
@@ -393,7 +393,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="เช่น วิดีโอเปิดงาน, กล้องเวที, PowerPoint..."
-              className="w-full rounded-lg border border-zinc-700 bg-[#0b0d12] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+              className="bento-focus w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
 
@@ -426,16 +426,16 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   );
                 }
               }}
-              className="space-y-3 rounded-xl border border-zinc-800 bg-[#0d1017] p-4"
+              className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-4"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-zinc-200">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
                   รายการไฟล์ใน Playlist ({mediaItems.length})
                 </span>
                 <button
                   type="button"
                   onClick={handlePickMedia}
-                  className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+                  className="bento-focus flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--cta-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover)]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>เลือกไฟล์วิดีโอ / รูปภาพ</span>
@@ -443,7 +443,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
               </div>
 
               {mediaItems.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-zinc-700 py-6 text-center text-xs text-zinc-400">
+                <div className="rounded-xl border border-dashed border-[var(--border-control)] py-6 text-center text-xs text-[var(--text-muted)]">
                   ลากไฟล์รูปภาพ / วิดีโอมาวางที่นี่ หรือกดปุ่ม &ldquo;เลือกไฟล์วิดีโอ / รูปภาพ&rdquo;
                 </div>
               ) : (
@@ -451,40 +451,40 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   {mediaItems.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-2.5 rounded-lg border border-zinc-800 bg-[#141822] px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5"
                     >
-                      <div className="relative h-9 w-16 shrink-0 overflow-hidden rounded-md bg-black ring-1 ring-white/10">
+                      <div className="relative h-9 w-16 shrink-0 overflow-hidden rounded-md bg-black ring-1 ring-black/15">
                         <MediaThumbnail
                           path={item.path}
                           kind={item.kind}
                           alt={item.name}
                           className="h-full w-full"
                         />
-                        <span className="absolute left-1 top-1 rounded bg-black/80 px-1 text-[9px] font-semibold tabular-nums text-zinc-100">
+                        <span className="absolute left-1 top-1 rounded bg-black/80 px-1 text-[9px] font-semibold tabular-nums text-white">
                           {idx + 1}
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-semibold text-zinc-200">
+                        <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
                           {item.name}
                         </div>
-                        <div className="truncate text-[10px] text-zinc-500">{item.path}</div>
+                        <div className="truncate text-[10px] text-[var(--text-muted)]">{item.path}</div>
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase text-zinc-400">
+                        <span className="rounded bg-[var(--bg-control)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--text-secondary)]">
                           {item.kind}
                         </span>
                         <button
                           type="button"
                           onClick={() => moveItem(idx, -1)}
-                          className="rounded p-1 text-zinc-400 hover:bg-zinc-700"
+                          className="cursor-pointer rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]"
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => moveItem(idx, 1)}
-                          className="rounded p-1 text-zinc-400 hover:bg-zinc-700"
+                          className="cursor-pointer rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]"
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
                         </button>
@@ -493,7 +493,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                           onClick={() =>
                             setMediaItems((prev) => prev.filter((x) => x.id !== item.id))
                           }
-                          className="rounded p-1 text-zinc-400 hover:bg-red-500/20 hover:text-red-400"
+                          className="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[#cf3636]/20 hover:text-[#cf3636]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -503,8 +503,8 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-zinc-300">
-                <div className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-[#141519] p-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-[var(--text-secondary)]">
+                <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
                   {(
                     [
                       { id: 'one', label: 'วนคลิปนี้' },
@@ -518,8 +518,8 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                       onClick={() => setLoopMode(opt.id)}
                       className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                         loopMode === opt.id
-                          ? 'bg-[#3b6fd8] text-white'
-                          : 'text-zinc-400 hover:text-zinc-200'
+                          ? 'bg-[var(--cta-bg)] font-semibold text-[var(--cta-fg)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {opt.label}
@@ -534,7 +534,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                     max={300}
                     value={imageDurationSec}
                     onChange={(e) => setImageDurationSec(Number(e.target.value) || 8)}
-                    className="w-14 rounded border border-zinc-700 bg-[#0b0d12] px-2 py-1 text-center text-xs text-white"
+                    className="bento-focus w-14 rounded-lg border border-[var(--border-control)] bg-[var(--bg-control)] px-2 py-1 text-center text-xs text-[var(--text-primary)]"
                   />
                   <span>วินาที</span>
                 </div>
@@ -543,22 +543,22 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
           ) : null}
 
           {type === 'camera' ? (
-            <div className="space-y-3 rounded-xl border border-zinc-800 bg-[#0d1017] p-4">
+            <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-zinc-200">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
                   เลือกกล้อง / Capture Card
                 </span>
                 <button
                   type="button"
                   onClick={() => void refreshCameras()}
-                  className="flex items-center gap-1 rounded bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
+                  className="flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-control)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-control-hover)]"
                 >
                   <RefreshCw className="h-3 w-3" />
                   <span>รีเฟรช</span>
                 </button>
               </div>
               {cameras.length === 0 ? (
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-[var(--text-muted)]">
                   ไม่พบกล้องหรือ Capture Card ที่เชื่อมต่ออยู่
                 </p>
               ) : (
@@ -569,10 +569,10 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                     setCameraId(e.target.value);
                     setCameraLabel(selected?.label || 'Camera');
                   }}
-                  className="w-full rounded-lg border border-zinc-700 bg-[#0b0d12] px-3 py-2 text-sm text-white"
+                  className="bento-focus w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-2 text-sm text-[var(--text-primary)]"
                 >
                   {cameras.map((cam, idx) => (
-                    <option key={cam.deviceId} value={cam.deviceId}>
+                    <option key={cam.deviceId} value={cam.deviceId} className="bg-[var(--bg-dropdown)]">
                       {cam.label || `Camera Device ${idx + 1}`}
                     </option>
                   ))}
@@ -582,15 +582,15 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
           ) : null}
 
           {type === 'desktop' ? (
-            <div className="space-y-3 rounded-xl border border-zinc-800 bg-[#0d1017] p-4">
+            <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-zinc-200">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
                   เลือกหน้าจอหรือหน้าต่างโปรแกรม
                 </span>
                 <button
                   type="button"
                   onClick={() => void refreshDesktopSources()}
-                  className="flex items-center gap-1 rounded bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
+                  className="flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-control)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-control-hover)]"
                 >
                   <RefreshCw className={`h-3 w-3 ${loadingDesktop ? 'animate-spin' : ''}`} />
                   <span>รีเฟรช</span>
@@ -607,10 +607,10 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                       setDesktopKind(src.kind);
                       if (!name.trim()) setName(src.name);
                     }}
-                    className={`flex flex-col overflow-hidden rounded-lg border text-left transition ${
+                    className={`flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition ${
                       desktopId === src.id
-                        ? 'border-blue-500 ring-2 ring-blue-500/40'
-                        : 'border-zinc-800 bg-[#141822] hover:border-zinc-600'
+                        ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--border-control)]'
                     }`}
                   >
                     <img
@@ -619,10 +619,10 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                       className="aspect-video w-full bg-black object-cover"
                     />
                     <div className="p-1.5">
-                      <div className="truncate text-[11px] font-semibold text-zinc-200">
+                      <div className="truncate text-[11px] font-semibold text-[var(--text-primary)]">
                         {src.name}
                       </div>
-                      <div className="text-[10px] uppercase text-zinc-500">{src.kind}</div>
+                      <div className="text-[10px] uppercase text-[var(--text-muted)]">{src.kind}</div>
                     </div>
                   </button>
                 ))}
@@ -631,9 +631,9 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
           ) : null}
 
           {type === 'browser' ? (
-            <div className="space-y-3 rounded-xl border border-zinc-800 bg-[#0d1017] p-4">
+            <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-4">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
                   URL หน้าเว็บ
                 </label>
                 <input
@@ -641,10 +641,10 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://www.youtube.com/..."
-                  className="w-full rounded-lg border border-zinc-700 bg-[#0b0d12] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                  className="bento-focus w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
               </div>
-              <div className="flex items-center justify-between text-xs text-zinc-300">
+              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                 <span>Zoom ({Math.round(zoomFactor * 100)}%)</span>
                 <input
                   type="range"
@@ -653,16 +653,16 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   step={0.1}
                   value={zoomFactor}
                   onChange={(e) => setZoomFactor(Number(e.target.value))}
-                  className="w-44 accent-blue-500"
+                  className="w-44 cursor-pointer accent-[var(--accent)]"
                 />
               </div>
             </div>
           ) : null}
 
           {type === 'timer' ? (
-            <div className="space-y-3 rounded-xl border border-zinc-800 bg-[#0d1017] p-4">
+            <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
                   ข้อความหัวข้อด้านบนตัวเลข (ไม่ใส่ก็ได้)
                 </label>
                 <input
@@ -670,32 +670,34 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   value={timerLabel}
                   onChange={(e) => setTimerLabel(e.target.value)}
                   placeholder="เช่น เหลือเวลาการนำเสนอ / Break Time"
-                  className="w-full rounded-lg border border-zinc-700 bg-[#0b0d12] px-3 py-2 text-sm text-white"
+                  className="bento-focus w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
               </div>
               <div className="flex items-center gap-3">
-                <label className="text-xs font-semibold text-zinc-300">สีพื้นหลังจอ LED</label>
+                <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                  สีพื้นหลังจอ LED
+                </label>
                 <input
                   type="color"
                   value={timerBg}
                   onChange={(e) => setTimerBg(e.target.value)}
-                  className="h-8 w-12 cursor-pointer rounded border border-zinc-700 bg-transparent"
+                  className="h-8 w-12 cursor-pointer rounded border border-[var(--border-control)] bg-transparent"
                 />
-                <span className="text-xs text-zinc-400">{timerBg}</span>
+                <span className="text-xs text-[var(--text-muted)]">{timerBg}</span>
               </div>
             </div>
           ) : null}
 
           {type === 'dshow' ? (
-            <div className="space-y-3.5 rounded-xl border border-zinc-800 bg-[#0d1017] p-4">
+            <div className="space-y-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-zinc-200">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
                   เลือกการ์ด Analog AV / DirectShow (AVerMedia)
                 </span>
                 <button
                   type="button"
                   onClick={() => void refreshDshowDevices()}
-                  className="flex items-center gap-1 rounded bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
+                  className="flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-control)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-control-hover)]"
                 >
                   <RefreshCw className={`h-3 w-3 ${loadingDshow ? 'animate-spin' : ''}`} />
                   <span>รีเฟรช</span>
@@ -706,16 +708,16 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                 <select
                   value={dshowDeviceName}
                   onChange={(e) => setDshowDeviceName(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-700 bg-[#0b0d12] px-3 py-2 text-sm text-white"
+                  className="bento-focus w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-2 text-sm text-[var(--text-primary)]"
                 >
                   {dshowDevices.map((dev) => (
-                    <option key={dev.name} value={dev.name}>
+                    <option key={dev.name} value={dev.name} className="bg-[var(--bg-dropdown)]">
                       {dev.name}
                     </option>
                   ))}
                 </select>
               ) : (
-                <p className="text-xs text-amber-300/90">
+                <p className="text-xs text-[#c9881c]">
                   {loadingDshow
                     ? 'กำลังค้นหาอุปกรณ์ DirectShow...'
                     : 'ไม่พบอุปกรณ์ DirectShow — ตรวจสอบว่าเสียบ USB และลงไดรเวอร์ AVerMedia แล้ว หรือกรอกชื่ออุปกรณ์ด้านล่าง'}
@@ -723,7 +725,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
               )}
 
               <div>
-                <label className="mb-1 block text-[11px] text-zinc-400">
+                <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">
                   ชื่ออุปกรณ์ DirectShow (แก้เองได้หากไม่ขึ้นในรายการ)
                 </label>
                 <input
@@ -731,13 +733,13 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   value={dshowDeviceName}
                   onChange={(e) => setDshowDeviceName(e.target.value)}
                   placeholder="เช่น AVerMedia BDA Analog Capture"
-                  className="w-full rounded-lg border border-zinc-700 bg-[#0b0d12] px-3 py-1.5 text-xs text-white"
+                  className="bento-focus w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
                 />
               </div>
 
               {/* Crossbar Pin Picker */}
               <div>
-                <div className="mb-1.5 text-xs font-semibold text-zinc-300">
+                <div className="mb-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                   ช่องรับสัญญาณ (Crossbar Input Pin)
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -756,8 +758,8 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                       onClick={() => setDshowPin(opt.pin)}
                       className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
                         dshowPin === opt.pin
-                          ? 'border-[#3b6fd8] bg-[#3b6fd8]/25 text-white'
-                          : 'border-zinc-700 bg-[#141822] text-zinc-300 hover:border-zinc-500'
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                          : 'border-[var(--border-control)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {opt.label}
@@ -768,7 +770,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
 
               {/* Video Standard & Deinterlace */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-[#141519] p-0.5">
+                <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
                   {(
                     [
                       { id: 'auto', label: 'ระบบภาพอัตโนมัติ' },
@@ -782,8 +784,8 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                       onClick={() => setDshowStandard(std.id)}
                       className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
                         dshowStandard === std.id
-                          ? 'bg-[#3b6fd8] text-white'
-                          : 'text-zinc-400 hover:text-zinc-200'
+                          ? 'bg-[var(--cta-bg)] font-semibold text-[var(--cta-fg)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {std.label}
@@ -791,19 +793,19 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   ))}
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
                   <input
                     type="checkbox"
                     checked={dshowDeinterlace}
                     onChange={(e) => setDshowDeinterlace(e.target.checked)}
-                    className="h-3.5 w-3.5 cursor-pointer accent-[#3b6fd8]"
+                    className="h-3.5 w-3.5 cursor-pointer accent-[var(--accent)]"
                   />
                   <span>ลดเส้นลายภาพ (Deinterlace)</span>
                 </label>
               </div>
 
               {/* Native Windows Driver Dialogs */}
-              <div className="space-y-2 border-t border-white/[0.07] pt-3">
+              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -823,7 +825,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                           : res.error ?? 'ไม่สามารถเปิดหน้าต่าง Crossbar ได้'
                       );
                     }}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-[#1c1e24] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-[#252830] disabled:opacity-40"
+                    className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-control-hover)] disabled:opacity-40"
                   >
                     <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>ตั้งค่า Crossbar (เลือก Composite)</span>
@@ -847,19 +849,19 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                           : res.error ?? 'ไม่สามารถเปิดหน้าต่าง Video ได้'
                       );
                     }}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-[#1c1e24] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-[#252830] disabled:opacity-40"
+                    className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-control-hover)] disabled:opacity-40"
                   >
                     <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>ตั้งค่า PAL / NTSC (ไดรเวอร์การ์ด)</span>
                   </button>
                 </div>
                 {dshowDialogMsg ? (
-                  <p className="text-[11px] text-zinc-400">{dshowDialogMsg}</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">{dshowDialogMsg}</p>
                 ) : (
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-[11px] text-[var(--text-muted)]">
                     แนะนำ: หากเสียบสาย RCA สีเหลือง ให้เลือก{' '}
-                    <span className="text-zinc-300">Composite สายเหลือง (Pin 1)</span> หรือกด{' '}
-                    <span className="text-zinc-300">ตั้งค่า Crossbar</span> เพื่อเลือก Composite จากไดรเวอร์โดยตรง
+                    <span className="text-[var(--text-primary)]">Composite สายเหลือง (Pin 1)</span> หรือกด{' '}
+                    <span className="text-[var(--text-primary)]">ตั้งค่า Crossbar</span> เพื่อเลือก Composite จากไดรเวอร์โดยตรง
                   </p>
                 )}
               </div>
@@ -867,17 +869,17 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
           ) : null}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-white/[0.07] px-5 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] px-5 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="bento-focus cursor-pointer rounded-xl border border-white/[0.08] bg-[#1c1e24] px-4 py-2 text-xs font-medium text-zinc-200 transition duration-150 ease-out hover:bg-[#252830]"
+            className="bento-focus cursor-pointer rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)]"
           >
             ยกเลิก
           </button>
           <button
             type="submit"
-            className="bento-focus cursor-pointer rounded-xl bg-[#3b6fd8] px-5 py-2 text-xs font-semibold text-white transition duration-150 ease-out hover:bg-[#4a7de3]"
+            className="bento-focus cursor-pointer rounded-xl bg-[var(--cta-bg)] px-5 py-2 text-xs font-semibold text-[var(--cta-fg)] transition duration-150 ease-out hover:bg-[var(--cta-hover)]"
           >
             บันทึก Source
           </button>

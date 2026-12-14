@@ -90,20 +90,20 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="remote-modal-title"
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141519] text-zinc-100 shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.08] bg-[#1c1e24] text-zinc-200">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] text-[var(--text-primary)]">
               <Smartphone className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 id="remote-modal-title" className="text-sm font-semibold text-zinc-100">
+              <h2 id="remote-modal-title" className="text-sm font-semibold text-[var(--text-primary)]">
                 ควบคุมผ่านมือถือ (Web Remote)
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-[var(--text-secondary)]">
                 สแกน QR Code จากเบราว์เซอร์มือถือ ไม่ต้องลงแอปเพิ่ม
               </p>
             </div>
@@ -112,7 +112,7 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="ปิดหน้าต่างรีโมท"
-            className="bento-focus cursor-pointer rounded-lg p-1.5 text-zinc-400 transition duration-150 ease-out hover:bg-[#252830] hover:text-white"
+            className="bento-focus cursor-pointer rounded-lg p-1.5 text-[var(--text-secondary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -121,21 +121,21 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
         {/* Body */}
         <div className="space-y-4 p-5">
           {/* Status Strip + Power Toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0f1014] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] px-4 py-3">
             <div className="flex items-center gap-2.5">
               <span
                 className={`h-2.5 w-2.5 rounded-full ${
-                  remoteStatus.running ? 'bg-[var(--accent)]' : 'bg-zinc-500'
+                  remoteStatus.running ? 'bg-[var(--accent)]' : 'bg-[var(--text-muted)]'
                 }`}
                 aria-hidden="true"
               />
               <div>
-                <div className="text-xs font-semibold text-zinc-100">
+                <div className="text-xs font-semibold text-[var(--text-primary)]">
                   {remoteStatus.running
                     ? `กำลังเปิดใช้งาน (Port ${remoteStatus.port})`
                     : 'เซิร์ฟเวอร์รีโมทปิดอยู่'}
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-400">
+                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
                   <Users className="h-3 w-3" aria-hidden="true" />
                   <span>เชื่อมต่ออยู่ {remoteStatus.clientCount} เครื่อง</span>
                 </div>
@@ -148,8 +148,8 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
               onClick={() => void handleToggleServer()}
               className={`bento-focus flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition duration-150 ease-out disabled:opacity-50 ${
                 remoteStatus.running
-                  ? 'border border-[#c93737]/40 bg-[#c93737]/20 text-red-200 hover:bg-[#c93737]/30'
-                  : 'bg-[#3b6fd8] text-white hover:bg-[#4a7de3]'
+                  ? 'border border-[#cf3636]/40 bg-[#cf3636]/15 text-[#cf3636] hover:bg-[#cf3636]/25'
+                  : 'bg-[var(--cta-bg)] text-[var(--cta-fg)] hover:bg-[var(--cta-hover)]'
               }`}
             >
               <Power className="h-3.5 w-3.5" aria-hidden="true" />
@@ -158,7 +158,7 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
           </div>
 
           {remoteStatus.error ? (
-            <div className="rounded-xl border border-[#c93737]/40 bg-[#c93737]/15 px-3.5 py-2.5 text-xs text-red-200">
+            <div className="rounded-xl border border-[#cf3636]/40 bg-[#cf3636]/15 px-3.5 py-2.5 text-xs text-[#cf3636]">
               {remoteStatus.error}
             </div>
           ) : null}
@@ -166,22 +166,22 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
           {remoteStatus.running ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
               {/* QR Column */}
-              <div className="flex flex-col items-center justify-center rounded-xl border border-white/[0.07] bg-[#0f1014] p-4 sm:col-span-5">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-4 sm:col-span-5">
                 {selectedUrl ? (
                   <>
-                    <div className="overflow-hidden rounded-xl bg-white p-2">
+                    <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-white p-2">
                       <img
                         src={selectedUrl.qrDataUrl}
                         alt="QR Code สำหรับเปิดรีโมทบนมือถือ"
                         className="h-40 w-40 object-contain"
                       />
                     </div>
-                    <span className="mt-2.5 text-center text-[11px] font-medium text-zinc-400">
+                    <span className="mt-2.5 text-center text-[11px] font-medium text-[var(--text-secondary)]">
                       {selectedUrl.name}
                     </span>
                   </>
                 ) : (
-                  <div className="py-10 text-center text-xs text-zinc-400">
+                  <div className="py-10 text-center text-xs text-[var(--text-muted)]">
                     ไม่พบ Network IP ที่ใช้งานได้
                   </div>
                 )}
@@ -192,8 +192,8 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
                 {/* Network Selector if multiple adapters */}
                 {remoteStatus.urls.length > 1 ? (
                   <div>
-                    <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-zinc-300">
-                      <Wifi className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                    <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                      <Wifi className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                       <span>เลือกเครือข่าย (Wi-Fi / Hotspot)</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -204,8 +204,8 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
                           onClick={() => setSelectedUrlIndex(idx)}
                           className={`bento-focus cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-medium transition duration-150 ease-out ${
                             idx === selectedUrlIndex
-                              ? 'border-[#3b6fd8] bg-[#3b6fd8]/20 text-white'
-                              : 'border-white/[0.07] bg-[#1c1e24] text-zinc-400 hover:text-zinc-100'
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                              : 'border-[var(--border-subtle)] bg-[var(--bg-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                           }`}
                         >
                           {item.name} ({item.address})
@@ -218,17 +218,17 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
                 {/* URL Copy Box */}
                 {selectedUrl ? (
                   <div>
-                    <div className="mb-1 text-xs font-medium text-zinc-300">
+                    <div className="mb-1 text-xs font-medium text-[var(--text-secondary)]">
                       ลิงก์เปิดบนมือถือ
                     </div>
-                    <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.07] bg-[#0f1014] px-3 py-2">
-                      <code className="min-w-0 flex-1 truncate text-xs text-zinc-200">
+                    <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] px-3 py-2">
+                      <code className="min-w-0 flex-1 truncate text-xs text-[var(--text-primary)]">
                         {selectedUrl.url}
                       </code>
                       <button
                         type="button"
                         onClick={() => void handleCopyUrl()}
-                        className="bento-focus flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#1c1e24] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition duration-150 ease-out hover:bg-[#252830]"
+                        className="bento-focus flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-control)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)]"
                       >
                         {copied ? (
                           <>
@@ -247,20 +247,20 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
                 ) : null}
 
                 {/* PIN Section */}
-                <div className="rounded-xl border border-white/[0.07] bg-[#0f1014] p-3.5">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-300">
-                      <KeyRound className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                      <KeyRound className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                       <span>รหัส PIN 4 หลัก</span>
                     </div>
-                    <label className="flex cursor-pointer items-center gap-2 text-[11px] text-zinc-300">
-                      <Lock className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                    <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+                      <Lock className="h-3 w-3 text-[var(--text-muted)]" aria-hidden="true" />
                       <span>บังคับใช้ PIN</span>
                       <input
                         type="checkbox"
                         checked={remoteStatus.requirePin}
                         onChange={(e) => void onToggleRequirePin(e.target.checked)}
-                        className="h-3.5 w-3.5 cursor-pointer accent-[#3b6fd8]"
+                        className="h-3.5 w-3.5 cursor-pointer accent-[var(--accent)]"
                       />
                     </label>
                   </div>
@@ -268,7 +268,9 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
                   <div className="mt-2.5 flex items-center justify-between gap-3">
                     <div
                       className={`text-3xl font-bold tracking-[0.25em] tabular-nums ${
-                        remoteStatus.requirePin ? 'text-white' : 'text-zinc-500 line-through'
+                        remoteStatus.requirePin
+                          ? 'text-[var(--text-primary)]'
+                          : 'text-[var(--text-muted)] line-through'
                       }`}
                     >
                       {remoteStatus.pin}
@@ -276,7 +278,7 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void onRegeneratePin()}
-                      className="bento-focus flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#1c1e24] px-3 py-1.5 text-xs font-medium text-zinc-200 transition duration-150 ease-out hover:bg-[#252830]"
+                      className="bento-focus flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition duration-150 ease-out hover:bg-[var(--bg-control-hover)]"
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>สุ่ม PIN ใหม่</span>
@@ -288,11 +290,11 @@ export const RemoteControlModal: React.FC<RemoteControlModalProps> = ({
           ) : null}
 
           {/* Field Tips */}
-          <div className="rounded-xl border border-white/[0.06] bg-[#0f1014] px-3.5 py-2.5 text-[11px] leading-relaxed text-zinc-400">
-            <span className="font-semibold text-zinc-200">คำแนะนำหน้างาน:</span> มือถือและโน้ตบุ๊กต้องอยู่{' '}
-            <span className="text-zinc-200">Wi-Fi เดียวกัน</span> หรือปล่อย{' '}
-            <span className="text-zinc-200">Hotspot จากมือถือ</span> ให้โน้ตบุ๊กเชื่อมต่อ • หาก Windows Firewall
-            เด้งถามครั้งแรก ให้กด <span className="text-zinc-200">Allow access</span>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            <span className="font-semibold text-[var(--text-primary)]">คำแนะนำหน้างาน:</span> มือถือและโน้ตบุ๊กต้องอยู่{' '}
+            <span className="font-medium text-[var(--text-primary)]">Wi-Fi เดียวกัน</span> หรือปล่อย{' '}
+            <span className="font-medium text-[var(--text-primary)]">Hotspot จากมือถือ</span> ให้โน้ตบุ๊กเชื่อมต่อ • หาก Windows Firewall
+            เด้งถามครั้งแรก ให้กด <span className="font-medium text-[var(--text-primary)]">Allow access</span>
           </div>
         </div>
       </div>

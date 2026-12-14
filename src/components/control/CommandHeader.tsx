@@ -65,7 +65,7 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
             <span className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
               LED Studio
             </span>
-            <span className="text-[11px] font-medium text-[var(--text-muted)]">v1.0.11</span>
+            <span className="text-[11px] font-medium text-[var(--text-muted)]">v1.0.12</span>
           </div>
         </div>
 

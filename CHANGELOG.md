@@ -4,6 +4,13 @@
 
 ---
 
+## [1.0.12] - 2026-12-14
+
+### Fixed
+- **ปรับหน้าต่าง เพิ่ม/แก้ไข Source (`AddEditSourceModal`), หน้าต่างรีโมท (`RemoteControlModal`) และหน้ารีโมทมือถือ (`RemoteView`)** ให้ใช้ชุดสี Neutral Charcoal + Acid-Lime (`#b8f344`) และรองรับ **Dark / Light Mode** ครบทุกหน้าต่าง ไม่มีปุ่มหรือกรอบสีฟ้า/เขียวเก่าหลงเหลือ
+
+---
+
 ## [1.0.11] - 2026-12-14
 
 ### Improved
