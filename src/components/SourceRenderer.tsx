@@ -42,9 +42,10 @@ const DshowViewport: React.FC<DshowViewportProps> = ({
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const slotIdRef = useRef(`${role}-${Math.random().toString(36).slice(2, 7)}`);
 
   const deviceName = config?.deviceName ?? '';
-  const crossbarPin = config?.crossbarPin ?? 1;
+  const crossbarPin = config?.crossbarPin ?? -1;
   const videoStandard = config?.videoStandard ?? 'auto';
   const deinterlace = config?.deinterlace ?? true;
 
@@ -69,7 +70,9 @@ const DshowViewport: React.FC<DshowViewportProps> = ({
       })
       .then((res) => {
         if (cancelled) return;
-        setStreamUrl(`${res.streamUrl}?r=${refreshNonce}&k=${encodeURIComponent(res.configKey)}`);
+        setStreamUrl(
+          `${res.streamUrl}?r=${refreshNonce}&k=${encodeURIComponent(res.configKey)}&slot=${slotIdRef.current}`
+        );
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -95,7 +98,7 @@ const DshowViewport: React.FC<DshowViewportProps> = ({
           setErrorMsg(st.error);
         }
       });
-    }, 1200);
+    }, 1000);
 
     return () => {
       cancelled = true;
@@ -137,6 +140,10 @@ const DshowViewport: React.FC<DshowViewportProps> = ({
           onError={() => {
             setLoaded(false);
             void window.ledApi.getDshowStatus(sourceId).then((st) => {
+              if (st.status === 'starting') {
+                setErrorMsg(null);
+                return;
+              }
               setErrorMsg(st.error ?? 'การเชื่อมต่อสัญญาณ Analog AV ขาดหาย กดรีเฟรชเพื่อลองใหม่');
             });
           }}

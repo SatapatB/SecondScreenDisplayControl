@@ -126,7 +126,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
   // DirectShow / Analog AV fields
   const [dshowDevices, setDshowDevices] = useState<DshowDeviceInfo[]>([]);
   const [dshowDeviceName, setDshowDeviceName] = useState('');
-  const [dshowPin, setDshowPin] = useState<number>(1);
+  const [dshowPin, setDshowPin] = useState<number>(-1);
   const [dshowStandard, setDshowStandard] = useState<'auto' | 'pal' | 'ntsc'>('auto');
   const [dshowDeinterlace, setDshowDeinterlace] = useState(true);
   const [loadingDshow, setLoadingDshow] = useState(false);
@@ -245,7 +245,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       setTimerBg(editingSource.timerConfig?.backgroundColor ?? '#000000');
       setTimerLabel(editingSource.timerConfig?.label ?? '');
       setDshowDeviceName(editingSource.dshow?.deviceName ?? '');
-      setDshowPin(editingSource.dshow?.crossbarPin ?? 1);
+      setDshowPin(editingSource.dshow?.crossbarPin ?? -1);
       setDshowStandard(editingSource.dshow?.videoStandard ?? 'auto');
       setDshowDeinterlace(editingSource.dshow?.deinterlace ?? true);
       setDshowDialogMsg('');
@@ -265,7 +265,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       setTimerBg('#000000');
       setTimerLabel('');
       setDshowDeviceName('');
-      setDshowPin(1);
+      setDshowPin(-1);
       setDshowStandard('auto');
       setDshowDeinterlace(true);
       setDshowDialogMsg('');

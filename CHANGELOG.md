@@ -4,6 +4,18 @@
 
 ---
 
+## [1.0.15] - 2026-12-14
+
+### Fixed
+- **ตั้งค่าฮาร์ดแวร์ DirectShow Crossbar และ PAL/NTSC Decoder โดยตรงผ่าน Windows COM (`electron/dshowComHelper.ts`)**:
+  - คอมไพล์และรันตัวช่วยขนาดเล็กผ่าน .NET `csc.exe` เพื่อกำหนดขาอินพุต `IAMCrossbar` (ค้นหาขา Composite และ Audio ที่สัมพันธ์กันอัตโนมัติ หรือตาม Pin ที่เลือก) และตั้งค่าระบบภาพ `IAMAnalogVideoDecoder` (ตรวจจับ PAL/NTSC อัตโนมัติจากสัญญาณ Sync หรือบังคับ PAL/NTSC) ก่อนเปิด FFmpeg ช่วยแก้ปัญหาการ์ด Analog AV / AVerMedia ที่ไม่รับค่า Flag จาก FFmpeg
+- **เพิ่มความเสถียรการเปิด-ปิดและกู้คืนสตรีม DirectShow (`electron/dshowManager.ts`)**:
+  - ปิดโปรเซส FFmpeg อย่างเป็นลำดับ (`q` + รอปิดสมบูรณ์ด้วย `stoppingPromise` และตัวนับ `generation` เพื่อป้องกันการ์ด USB ค้าง/ล็อก), เพิ่มตัวจับเวลาเฟรมแรก (`5s`) พร้อมรีสตาร์ทอัตโนมัติสูงสุด 5 ครั้งหากการ์ดยังไม่ส่งภาพ, และจัดการโปรเซสหน้าต่างตั้งค่าไดรเวอร์ (`activeDialogProc`, timeout 45 วินาที) ไม่ให้ค้างซ้อนกัน
+- **ปรับปรุงค่าเริ่มต้นและการเชื่อมต่อสตรีมหลายจอ (`src/components/control/AddEditSourceModal.tsx`, `src/components/SourceRenderer.tsx`)**:
+  - เปลี่ยนค่าเริ่มต้น Crossbar Pin เป็นอัตโนมัติ (`-1`), เพิ่มพารามิเตอร์ `slot` แยกแต่ละจอพรีวิว/จอ LED เพื่อป้องกันเบราว์เซอร์รวมการเชื่อมต่อ MJPEG ซ้อนกัน และซ่อนข้อความ error ชั่วคราวระหว่างกำลังเชื่อมต่อ (`starting`)
+
+---
+
 ## [1.0.14] - 2026-12-14
 
 ### Fixed

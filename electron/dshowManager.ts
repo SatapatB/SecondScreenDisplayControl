@@ -2,6 +2,7 @@ import { ChildProcess, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as http from 'http';
 import ffmpegStatic from 'ffmpeg-static';
+import { configureDshowHardware } from './dshowComHelper';
 
 export interface DshowDeviceInfo {
   name: string;
@@ -35,10 +36,19 @@ interface DshowSession {
   lastStderrLines: string[];
   intentionallyStopped: boolean;
   retriedWithoutPin: boolean;
+  startupTimer: NodeJS.Timeout | null;
+  startupRetries: number;
+  stoppingPromise: Promise<void> | null;
+  generation: number;
 }
 
 const BOUNDARY = 'ledframe';
 const IDLE_STOP_MS = 3000;
+const FIRST_FRAME_TIMEOUT_MS = 5000;
+const MAX_STARTUP_RETRIES = 5;
+const RETRY_DELAY_MS = 500;
+const STOP_WAIT_TIMEOUT_MS = 4000;
+const DIALOG_TIMEOUT_MS = 45000;
 const MAX_BUFFER_BYTES = 4 * 1024 * 1024;
 const SOI_MARKER = Buffer.from([0xff, 0xd8]);
 const EOI_MARKER = Buffer.from([0xff, 0xd9]);
@@ -46,6 +56,7 @@ const EOI_MARKER = Buffer.from([0xff, 0xd9]);
 let httpServer: http.Server | null = null;
 let httpPort = 0;
 let serverStartPromise: Promise<number> | null = null;
+let activeDialogProc: ChildProcess | null = null;
 const sessions = new Map<string, DshowSession>();
 
 export function resolveFfmpegPath(): string {
@@ -294,8 +305,8 @@ function ensureHttpServer(): Promise<number> {
         writeFrameToClient(res, session.lastFrame);
       }
 
-      if (!session.proc && session.config.deviceName.trim()) {
-        startFfmpegForSession(session);
+      if (!session.proc && session.status !== 'starting' && session.config.deviceName.trim()) {
+        void startFfmpegForSession(session);
       }
 
       req.on('close', () => {
@@ -304,7 +315,7 @@ function ensureHttpServer(): Promise<number> {
           session.idleTimer = setTimeout(() => {
             session.idleTimer = null;
             if (session.clients.size === 0) {
-              stopSessionProcess(session);
+              void stopSessionProcess(session);
               session.status = 'stopped';
             }
           }, IDLE_STOP_MS);
@@ -351,6 +362,11 @@ function writeFrameToClient(res: http.ServerResponse, frame: Buffer): void {
 }
 
 function broadcastFrame(session: DshowSession, frame: Buffer): void {
+  if (session.startupTimer) {
+    clearTimeout(session.startupTimer);
+    session.startupTimer = null;
+  }
+  session.startupRetries = 0;
   session.lastFrame = frame;
   session.status = 'streaming';
   session.error = null;
@@ -359,36 +375,119 @@ function broadcastFrame(session: DshowSession, frame: Buffer): void {
   }
 }
 
-function stopSessionProcess(session: DshowSession): void {
+async function stopSessionProcess(session: DshowSession, forceImmediate = false): Promise<void> {
+  session.generation += 1;
+  if (session.startupTimer) {
+    clearTimeout(session.startupTimer);
+    session.startupTimer = null;
+  }
+
   const proc = session.proc;
   session.proc = null;
-  if (!proc) return;
-  session.intentionallyStopped = true;
-  try {
-    proc.kill('SIGTERM');
-    setTimeout(() => {
-      try {
-        if (!proc.killed) proc.kill('SIGKILL');
-      } catch {
-        // Ignore
-      }
-    }, 600);
-  } catch {
-    // Ignore kill failure
+
+  if (proc) {
+    session.intentionallyStopped = true;
+    const waitClose =
+      proc.exitCode !== null
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            let settled = false;
+            const done = () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(hardTimeout);
+              clearTimeout(graceTimer);
+              resolve();
+            };
+
+            const hardTimeout = setTimeout(done, STOP_WAIT_TIMEOUT_MS);
+            proc.once('close', done);
+            proc.once('error', done);
+
+            let graceTimer: NodeJS.Timeout | undefined;
+            if (forceImmediate) {
+              try {
+                if (!proc.killed) proc.kill('SIGKILL');
+              } catch {
+                // Ignore
+              }
+            } else {
+              try {
+                if (proc.stdin && !proc.stdin.destroyed && proc.stdin.writable) {
+                  proc.stdin.write('q\n');
+                  proc.stdin.end();
+                }
+              } catch {
+                // Ignore stdin write failure
+              }
+              graceTimer = setTimeout(() => {
+                try {
+                  if (proc.exitCode === null && !proc.killed) {
+                    proc.kill('SIGKILL');
+                  }
+                } catch {
+                  // Ignore
+                }
+              }, 450);
+            }
+          });
+
+    const prevStop = session.stoppingPromise ?? Promise.resolve();
+    const chained = prevStop
+      .catch(() => {})
+      .then(() => waitClose)
+      .finally(() => {
+        if (session.stoppingPromise === chained) {
+          session.stoppingPromise = null;
+        }
+      });
+    session.stoppingPromise = chained;
+  }
+
+  if (session.stoppingPromise) {
+    await session.stoppingPromise;
   }
 }
 
-function startFfmpegForSession(session: DshowSession, skipCrossbarPin = false): void {
-  stopSessionProcess(session);
+async function startFfmpegForSession(
+  session: DshowSession,
+  skipCrossbarPin = false,
+  isRetry = false
+): Promise<void> {
+  session.status = 'starting';
+  session.error = null;
 
-  if (!skipCrossbarPin) {
-    session.retriedWithoutPin = false;
+  await stopSessionProcess(session, isRetry);
+
+  const myGen = ++session.generation;
+
+  if (!isRetry) {
+    session.startupRetries = 0;
+    if (!skipCrossbarPin) {
+      session.retriedWithoutPin = false;
+    }
+  } else {
+    await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+  }
+
+  if (session.generation !== myGen || !sessions.has(session.sourceId)) {
+    return;
   }
 
   const deviceName = sanitizeDshowDeviceName(session.config.deviceName);
   if (!deviceName) {
     session.status = 'error';
     session.error = 'ยังไม่ได้ระบุชื่ออุปกรณ์ DirectShow';
+    return;
+  }
+
+  const hwCfg = await configureDshowHardware(
+    deviceName,
+    skipCrossbarPin ? -1 : session.config.crossbarPin,
+    session.config.videoStandard
+  );
+
+  if (session.generation !== myGen || !sessions.has(session.sourceId)) {
     return;
   }
 
@@ -402,14 +501,21 @@ function startFfmpegForSession(session: DshowSession, skipCrossbarPin = false): 
     '128M',
   ];
 
-  if (!skipCrossbarPin && Number.isFinite(session.config.crossbarPin) && session.config.crossbarPin >= 0) {
+  if (
+    !hwCfg.configuredCrossbar &&
+    !skipCrossbarPin &&
+    Number.isFinite(session.config.crossbarPin) &&
+    session.config.crossbarPin >= 0
+  ) {
     args.push('-crossbar_video_input_pin_number', String(session.config.crossbarPin));
   }
 
-  if (session.config.videoStandard === 'pal') {
-    args.push('-video_size', '720x576', '-framerate', '25');
-  } else if (session.config.videoStandard === 'ntsc') {
-    args.push('-video_size', '720x480', '-framerate', '29.97');
+  if (!hwCfg.configuredDecoder) {
+    if (session.config.videoStandard === 'pal') {
+      args.push('-video_size', '720x576', '-framerate', '25');
+    } else if (session.config.videoStandard === 'ntsc') {
+      args.push('-video_size', '720x480', '-framerate', '29.97');
+    }
   }
 
   args.push('-i', `video=${deviceName}`);
@@ -453,8 +559,28 @@ function startFfmpegForSession(session: DshowSession, skipCrossbarPin = false): 
 
   session.proc = proc;
 
+  session.startupTimer = setTimeout(() => {
+    session.startupTimer = null;
+    if (
+      session.proc !== proc ||
+      session.generation !== myGen ||
+      session.lastFrame ||
+      session.intentionallyStopped
+    ) {
+      return;
+    }
+    if (session.startupRetries < MAX_STARTUP_RETRIES) {
+      session.startupRetries += 1;
+      void startFfmpegForSession(session, skipCrossbarPin, true);
+    } else {
+      void stopSessionProcess(session, true);
+      session.status = 'error';
+      session.error = `การ์ด "${deviceName}" ไม่ส่งสัญญาณภาพออกมา (ลองถอดเสียบ USB ใหม่หรือตรวจการตั้งค่า Crossbar)`;
+    }
+  }, FIRST_FRAME_TIMEOUT_MS);
+
   proc.stdout?.on('data', (chunk: Buffer) => {
-    if (session.proc !== proc) return;
+    if (session.proc !== proc || session.generation !== myGen) return;
 
     session.frameBuffer =
       session.frameBuffer.length > 0 ? Buffer.concat([session.frameBuffer, chunk]) : chunk;
@@ -501,6 +627,10 @@ function startFfmpegForSession(session: DshowSession, skipCrossbarPin = false): 
 
   proc.on('error', (err) => {
     if (session.proc !== proc) return;
+    if (session.startupTimer) {
+      clearTimeout(session.startupTimer);
+      session.startupTimer = null;
+    }
     session.proc = null;
     session.status = 'error';
     session.error = `ไม่สามารถรัน FFmpeg ได้: ${err.message}`;
@@ -508,18 +638,22 @@ function startFfmpegForSession(session: DshowSession, skipCrossbarPin = false): 
 
   proc.on('close', () => {
     if (session.proc !== proc) return;
+    if (session.startupTimer) {
+      clearTimeout(session.startupTimer);
+      session.startupTimer = null;
+    }
     session.proc = null;
-    if (
-      !session.intentionallyStopped &&
-      session.clients.size > 0 &&
-      !session.lastFrame &&
-      !skipCrossbarPin &&
-      session.config.crossbarPin >= 0 &&
-      !session.retriedWithoutPin
-    ) {
-      session.retriedWithoutPin = true;
-      startFfmpegForSession(session, true);
-      return;
+    if (!session.intentionallyStopped && session.clients.size > 0 && !session.lastFrame) {
+      if (!skipCrossbarPin && session.config.crossbarPin >= 0 && !session.retriedWithoutPin) {
+        session.retriedWithoutPin = true;
+        void startFfmpegForSession(session, true, true);
+        return;
+      }
+      if (session.startupRetries < MAX_STARTUP_RETRIES) {
+        session.startupRetries += 1;
+        void startFfmpegForSession(session, skipCrossbarPin, true);
+        return;
+      }
     }
     if (!session.intentionallyStopped && session.clients.size > 0) {
       session.status = 'error';
@@ -546,7 +680,7 @@ export async function ensureDshowStream(
       configKey,
       proc: null,
       clients: new Set(),
-      status: 'stopped',
+      status: 'starting',
       error: null,
       lastFrame: null,
       frameBuffer: Buffer.alloc(0),
@@ -554,16 +688,20 @@ export async function ensureDshowStream(
       lastStderrLines: [],
       intentionallyStopped: false,
       retriedWithoutPin: false,
+      startupTimer: null,
+      startupRetries: 0,
+      stoppingPromise: null,
+      generation: 0,
     };
     sessions.set(sourceId, session);
-    startFfmpegForSession(session);
+    void startFfmpegForSession(session);
   } else {
     const changed = session.configKey !== configKey;
     session.config = { ...config };
     session.configKey = configKey;
-    if (changed || session.status === 'error' || !session.proc) {
+    if (changed || session.status === 'error' || (!session.proc && session.status !== 'starting')) {
       session.lastFrame = null;
-      startFfmpegForSession(session);
+      void startFfmpegForSession(session);
     }
   }
 
@@ -580,7 +718,7 @@ export function stopDshowStream(sourceId: string): void {
     clearTimeout(session.idleTimer);
     session.idleTimer = null;
   }
-  stopSessionProcess(session);
+  void stopSessionProcess(session, true);
   for (const client of session.clients) {
     try {
       client.end();
@@ -614,19 +752,30 @@ export async function openDshowDialog(
     return { ok: false, error: 'กรุณาเลือกอุปกรณ์ก่อนเปิดหน้าต่างตั้งค่า' };
   }
 
-  // Pause any active ffmpeg process holding the same capture device
+  // Terminate any leftover dialog process before launching a new one
+  if (activeDialogProc) {
+    try {
+      if (activeDialogProc.exitCode === null && !activeDialogProc.killed) {
+        activeDialogProc.kill('SIGKILL');
+      }
+    } catch {
+      // Ignore
+    }
+    activeDialogProc = null;
+  }
+
+  // Pause any active ffmpeg process holding the same capture device and wait for exit
   const pausedSessions: DshowSession[] = [];
   for (const s of sessions.values()) {
     if (
       (s.sourceId === sourceId || sanitizeDshowDeviceName(s.config.deviceName) === cleanName) &&
-      s.proc
+      (s.proc || s.status === 'starting')
     ) {
-      stopSessionProcess(s);
       pausedSessions.push(s);
     }
   }
-
-  await new Promise((r) => setTimeout(r, 250));
+  await Promise.all(pausedSessions.map((s) => stopSessionProcess(s)));
+  await new Promise((r) => setTimeout(r, 300));
 
   const flag =
     dialogType === 'crossbar'
@@ -656,6 +805,7 @@ export async function openDshowDialog(
         ],
         { windowsHide: true }
       );
+      activeDialogProc = proc;
     } catch (err) {
       resolve({
         ok: false,
@@ -666,13 +816,14 @@ export async function openDshowDialog(
 
     let stderrText = '';
     const timeoutId = setTimeout(() => {
+      if (activeDialogProc === proc) activeDialogProc = null;
       try {
         proc.kill('SIGKILL');
       } catch {
         // Ignore
       }
       resolve({ ok: true });
-    }, 120000);
+    }, DIALOG_TIMEOUT_MS);
 
     proc.stderr?.on('data', (chunk: Buffer) => {
       stderrText += chunk.toString('utf-8');
@@ -680,11 +831,13 @@ export async function openDshowDialog(
 
     proc.on('error', (err) => {
       clearTimeout(timeoutId);
+      if (activeDialogProc === proc) activeDialogProc = null;
       resolve({ ok: false, error: err.message });
     });
 
     proc.on('close', (code) => {
       clearTimeout(timeoutId);
+      if (activeDialogProc === proc) activeDialogProc = null;
       if (code !== 0 && /could not find|error/i.test(stderrText)) {
         resolve({ ok: false, error: stderrText.trim().split(/\r?\n/).slice(-1)[0] });
         return;
@@ -696,7 +849,8 @@ export async function openDshowDialog(
   // Restart paused streams so live view resumes immediately after dialog closes
   for (const s of pausedSessions) {
     if (sessions.has(s.sourceId) && s.clients.size > 0) {
-      startFfmpegForSession(s);
+      s.startupRetries = 0;
+      void startFfmpegForSession(s);
     }
   }
 
@@ -704,6 +858,17 @@ export async function openDshowDialog(
 }
 
 export async function destroyAllDshowStreams(): Promise<void> {
+  if (activeDialogProc) {
+    try {
+      if (activeDialogProc.exitCode === null && !activeDialogProc.killed) {
+        activeDialogProc.kill('SIGKILL');
+      }
+    } catch {
+      // Ignore
+    }
+    activeDialogProc = null;
+  }
+  await Promise.all(Array.from(sessions.values()).map((s) => stopSessionProcess(s, true)));
   for (const sourceId of Array.from(sessions.keys())) {
     stopDshowStream(sourceId);
   }
