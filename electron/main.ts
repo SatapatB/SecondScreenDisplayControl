@@ -13,6 +13,15 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { loadState, saveState } from './store';
 import {
+  destroyAllDshowStreams,
+  ensureDshowStream,
+  getDshowStatus,
+  listDshowDevices,
+  openDshowDialog,
+  stopDshowStream,
+  type DshowSourceConfig,
+} from './dshowManager';
+import {
   destroyAllBrowserSources,
   destroyBrowserSource,
   getBrowserMediaSourceId,
@@ -189,6 +198,7 @@ function createControlWindow(): void {
     }
     outputWindow = null;
     destroyAllBrowserSources();
+    void destroyAllDshowStreams();
     void stopRemoteServer();
     app.quit();
   });
@@ -505,6 +515,20 @@ function registerIpcHandlers(): void {
   ipcMain.handle('remote:set-require-pin', (_event, requirePin: boolean) =>
     setRemoteRequirePin(requirePin)
   );
+
+  ipcMain.handle('dshow:list-devices', () => listDshowDevices());
+  ipcMain.handle('dshow:ensure-stream', (_event, sourceId: string, config: DshowSourceConfig) =>
+    ensureDshowStream(sourceId, config)
+  );
+  ipcMain.handle('dshow:stop-stream', (_event, sourceId: string) => {
+    stopDshowStream(sourceId);
+  });
+  ipcMain.handle('dshow:status', (_event, sourceId: string) => getDshowStatus(sourceId));
+  ipcMain.handle(
+    'dshow:open-dialog',
+    (_event, sourceId: string, deviceName: string, dialogType: 'crossbar' | 'video') =>
+      openDshowDialog(sourceId, deviceName, dialogType)
+  );
 }
 
 app.whenReady().then(() => {
@@ -541,6 +565,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   destroyAllBrowserSources();
+  void destroyAllDshowStreams();
   void stopRemoteServer();
 });
 

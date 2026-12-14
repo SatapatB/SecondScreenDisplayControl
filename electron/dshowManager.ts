@@ -1,0 +1,626 @@
+import { ChildProcess, spawn } from 'child_process';
+import * as fs from 'fs';
+import * as http from 'http';
+import ffmpegStatic from 'ffmpeg-static';
+
+export interface DshowDeviceInfo {
+  name: string;
+  alternativeName?: string;
+}
+
+export interface DshowSourceConfig {
+  deviceName: string;
+  crossbarPin: number;
+  videoStandard: 'auto' | 'pal' | 'ntsc';
+  deinterlace: boolean;
+}
+
+export interface DshowSessionStatus {
+  status: 'stopped' | 'starting' | 'streaming' | 'error';
+  error: string | null;
+  streamUrl: string | null;
+}
+
+interface DshowSession {
+  sourceId: string;
+  config: DshowSourceConfig;
+  configKey: string;
+  proc: ChildProcess | null;
+  clients: Set<http.ServerResponse>;
+  status: 'stopped' | 'starting' | 'streaming' | 'error';
+  error: string | null;
+  lastFrame: Buffer | null;
+  frameBuffer: Buffer;
+  idleTimer: NodeJS.Timeout | null;
+  lastStderrLines: string[];
+  intentionallyStopped: boolean;
+}
+
+const BOUNDARY = 'ledframe';
+const IDLE_STOP_MS = 3000;
+const MAX_BUFFER_BYTES = 4 * 1024 * 1024;
+const SOI_MARKER = Buffer.from([0xff, 0xd8]);
+const EOI_MARKER = Buffer.from([0xff, 0xd9]);
+
+let httpServer: http.Server | null = null;
+let httpPort = 0;
+let serverStartPromise: Promise<number> | null = null;
+const sessions = new Map<string, DshowSession>();
+
+export function resolveFfmpegPath(): string {
+  if (typeof ffmpegStatic === 'string' && ffmpegStatic.length > 0) {
+    const unpacked = ffmpegStatic.replace('app.asar', 'app.asar.unpacked');
+    if (fs.existsSync(unpacked)) {
+      return unpacked;
+    }
+    if (fs.existsSync(ffmpegStatic)) {
+      return ffmpegStatic;
+    }
+  }
+  return 'ffmpeg';
+}
+
+function makeConfigKey(config: DshowSourceConfig): string {
+  return JSON.stringify({
+    deviceName: config.deviceName,
+    crossbarPin: config.crossbarPin,
+    videoStandard: config.videoStandard,
+    deinterlace: Boolean(config.deinterlace),
+  });
+}
+
+function makeStreamUrl(sourceId: string): string | null {
+  if (!httpPort) return null;
+  return `http://127.0.0.1:${httpPort}/stream/${encodeURIComponent(sourceId)}.mjpg`;
+}
+
+function formatDshowError(rawLines: string[], deviceName: string): string {
+  const joined = rawLines.join('\n').trim();
+  const lower = joined.toLowerCase();
+
+  if (lower.includes('could not find video device') || lower.includes('no such file or directory')) {
+    return `ไม่พบอุปกรณ์ DirectShow "${deviceName}" — ตรวจสอบการเสียบ USB และไดรเวอร์`;
+  }
+  if (
+    lower.includes('in use') ||
+    lower.includes('could not run filter') ||
+    lower.includes('error opening input')
+  ) {
+    return `ไม่สามารถเปิด "${deviceName}" (อาจถูกโปรแกรมอื่นใช้งานอยู่ หรือเลือก Pin Crossbar ไม่ตรง)`;
+  }
+  if (lower.includes('crossbar') || lower.includes('pin')) {
+    return `ไม่สามารถเลือกขา Crossbar ที่กำหนดได้ — ลองเปลี่ยน Pin หรือเปิดหน้าต่าง Crossbar`;
+  }
+
+  const lastUseful = rawLines.filter((l) => l.trim().length > 0).slice(-1)[0];
+  return lastUseful
+    ? `เปิด "${deviceName}" ไม่สำเร็จ: ${lastUseful}`
+    : `ไม่สามารถรับสัญญาณภาพจาก "${deviceName}" ได้`;
+}
+
+export function listDshowDevices(): Promise<DshowDeviceInfo[]> {
+  return new Promise((resolve) => {
+    const ffmpegPath = resolveFfmpegPath();
+    let proc: ChildProcess;
+
+    try {
+      proc = spawn(
+        ffmpegPath,
+        ['-hide_banner', '-list_devices', 'true', '-f', 'dshow', '-i', 'dummy'],
+        { windowsHide: true }
+      );
+    } catch {
+      resolve([]);
+      return;
+    }
+
+    let stderrText = '';
+    let settled = false;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+
+      const lines = stderrText.split(/\r?\n/);
+      const results: DshowDeviceInfo[] = [];
+      const seenNames = new Set<string>();
+      let inLegacyVideoSection = false;
+
+      for (const line of lines) {
+        if (/DirectShow video devices/i.test(line)) {
+          inLegacyVideoSection = true;
+          continue;
+        }
+        if (/DirectShow audio devices/i.test(line)) {
+          inLegacyVideoSection = false;
+          continue;
+        }
+
+        // FFmpeg v5+: [dshow @ ...] "Device Name" (video)
+        const v5Match = line.match(/\]\s+"([^"]+)"\s+\((video|audio|none)\)/i);
+        if (v5Match) {
+          const name = v5Match[1].trim();
+          const kind = v5Match[2].toLowerCase();
+          if (kind === 'video' && name && !seenNames.has(name)) {
+            seenNames.add(name);
+            results.push({ name });
+          }
+          continue;
+        }
+
+        // Alternative name line immediately following a listed device
+        const altMatch = line.match(/Alternative name\s+"([^"]+)"/i);
+        if (altMatch && results.length > 0 && !results[results.length - 1].alternativeName) {
+          results[results.length - 1].alternativeName = altMatch[1].trim();
+          continue;
+        }
+
+        // FFmpeg v4 legacy section parsing
+        if (inLegacyVideoSection) {
+          const legacyMatch = line.match(/\]\s+"([^"]+)"\s*$/);
+          if (legacyMatch) {
+            const name = legacyMatch[1].trim();
+            if (name && !seenNames.has(name)) {
+              seenNames.add(name);
+              results.push({ name });
+            }
+          }
+        }
+      }
+
+      resolve(results);
+    };
+
+    const timeoutId = setTimeout(() => {
+      try {
+        proc.kill('SIGKILL');
+      } catch {
+        // Ignore kill error
+      }
+      finish();
+    }, 8000);
+
+    proc.stderr?.on('data', (chunk: Buffer) => {
+      stderrText += chunk.toString('utf-8');
+    });
+    proc.on('error', () => finish());
+    proc.on('close', () => finish());
+  });
+}
+
+function ensureHttpServer(): Promise<number> {
+  if (httpServer && httpPort > 0) {
+    return Promise.resolve(httpPort);
+  }
+  if (serverStartPromise) {
+    return serverStartPromise;
+  }
+
+  serverStartPromise = new Promise((resolve, reject) => {
+    const srv = http.createServer((req, res) => {
+      const urlPath = (req.url ?? '/').split('?')[0];
+      const match = urlPath.match(/^\/stream\/(.+)\.mjpg$/);
+      if (!match) {
+        res.writeHead(404);
+        res.end('Not Found');
+        return;
+      }
+
+      const sourceId = decodeURIComponent(match[1]);
+      const session = sessions.get(sourceId);
+      if (!session) {
+        res.writeHead(404);
+        res.end('Stream session not found');
+        return;
+      }
+
+      res.writeHead(200, {
+        'Content-Type': `multipart/x-mixed-replace; boundary=${BOUNDARY}`,
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        Pragma: 'no-cache',
+        Connection: 'keep-alive',
+      });
+
+      if (session.idleTimer) {
+        clearTimeout(session.idleTimer);
+        session.idleTimer = null;
+      }
+
+      session.clients.add(res);
+
+      if (session.lastFrame) {
+        writeFrameToClient(res, session.lastFrame);
+      }
+
+      if (!session.proc && session.config.deviceName.trim()) {
+        startFfmpegForSession(session);
+      }
+
+      req.on('close', () => {
+        session.clients.delete(res);
+        if (session.clients.size === 0 && !session.idleTimer) {
+          session.idleTimer = setTimeout(() => {
+            session.idleTimer = null;
+            if (session.clients.size === 0) {
+              stopSessionProcess(session);
+              session.status = 'stopped';
+            }
+          }, IDLE_STOP_MS);
+        }
+      });
+    });
+
+    srv.once('error', (err) => {
+      serverStartPromise = null;
+      reject(err);
+    });
+
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      if (!addr || typeof addr === 'string') {
+        serverStartPromise = null;
+        reject(new Error('Failed to bind MJPEG server address'));
+        return;
+      }
+      httpServer = srv;
+      httpPort = addr.port;
+      serverStartPromise = null;
+      resolve(httpPort);
+    });
+  });
+
+  return serverStartPromise;
+}
+
+function writeFrameToClient(res: http.ServerResponse, frame: Buffer): void {
+  if (res.destroyed || res.writableEnded || res.writableNeedDrain) {
+    return;
+  }
+  try {
+    const header = Buffer.from(
+      `--${BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.length}\r\n\r\n`,
+      'ascii'
+    );
+    const footer = Buffer.from('\r\n', 'ascii');
+    res.write(Buffer.concat([header, frame, footer]));
+  } catch {
+    // Client socket closing
+  }
+}
+
+function broadcastFrame(session: DshowSession, frame: Buffer): void {
+  session.lastFrame = frame;
+  session.status = 'streaming';
+  session.error = null;
+  for (const client of session.clients) {
+    writeFrameToClient(client, frame);
+  }
+}
+
+function stopSessionProcess(session: DshowSession): void {
+  const proc = session.proc;
+  session.proc = null;
+  if (!proc) return;
+  session.intentionallyStopped = true;
+  try {
+    proc.kill('SIGTERM');
+    setTimeout(() => {
+      try {
+        if (!proc.killed) proc.kill('SIGKILL');
+      } catch {
+        // Ignore
+      }
+    }, 600);
+  } catch {
+    // Ignore kill failure
+  }
+}
+
+function startFfmpegForSession(session: DshowSession): void {
+  stopSessionProcess(session);
+
+  const deviceName = session.config.deviceName.trim();
+  if (!deviceName) {
+    session.status = 'error';
+    session.error = 'ยังไม่ได้ระบุชื่ออุปกรณ์ DirectShow';
+    return;
+  }
+
+  const args: string[] = [
+    '-hide_banner',
+    '-loglevel',
+    'warning',
+    '-f',
+    'dshow',
+    '-rtbufsize',
+    '64M',
+  ];
+
+  if (Number.isFinite(session.config.crossbarPin) && session.config.crossbarPin >= 0) {
+    args.push('-crossbar_video_input_pin_number', String(session.config.crossbarPin));
+  }
+
+  if (session.config.videoStandard === 'pal') {
+    args.push('-video_size', '720x576', '-framerate', '25');
+  } else if (session.config.videoStandard === 'ntsc') {
+    args.push('-video_size', '720x480', '-framerate', '29.97');
+  }
+
+  args.push('-i', `video=${deviceName}`);
+
+  if (session.config.deinterlace) {
+    args.push('-vf', 'yadif=0:-1:0');
+  }
+
+  args.push('-an', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-q:v', '5', '-r', '25', 'pipe:1');
+
+  session.frameBuffer = Buffer.alloc(0);
+  session.lastStderrLines = [];
+  session.status = 'starting';
+  session.error = null;
+  session.intentionallyStopped = false;
+
+  const ffmpegPath = resolveFfmpegPath();
+  let proc: ChildProcess;
+
+  try {
+    proc = spawn(ffmpegPath, args, { windowsHide: true });
+  } catch (err) {
+    session.status = 'error';
+    session.error =
+      err instanceof Error ? err.message : 'ไม่สามารถเริ่มการทำงานของ FFmpeg ได้';
+    return;
+  }
+
+  session.proc = proc;
+
+  proc.stdout?.on('data', (chunk: Buffer) => {
+    if (session.proc !== proc) return;
+
+    session.frameBuffer =
+      session.frameBuffer.length > 0 ? Buffer.concat([session.frameBuffer, chunk]) : chunk;
+
+    if (session.frameBuffer.length > MAX_BUFFER_BYTES) {
+      session.frameBuffer = Buffer.alloc(0);
+      return;
+    }
+
+    while (true) {
+      const startIdx = session.frameBuffer.indexOf(SOI_MARKER);
+      if (startIdx === -1) {
+        session.frameBuffer = Buffer.alloc(0);
+        break;
+      }
+
+      const endIdx = session.frameBuffer.indexOf(EOI_MARKER, startIdx + 2);
+      if (endIdx === -1) {
+        if (startIdx > 0) {
+          session.frameBuffer = session.frameBuffer.subarray(startIdx);
+        }
+        break;
+      }
+
+      const frame = session.frameBuffer.subarray(startIdx, endIdx + 2);
+      session.frameBuffer = session.frameBuffer.subarray(endIdx + 2);
+      broadcastFrame(session, frame);
+    }
+  });
+
+  proc.stderr?.on('data', (chunk: Buffer) => {
+    const lines = chunk
+      .toString('utf-8')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length > 0) {
+      session.lastStderrLines.push(...lines);
+      if (session.lastStderrLines.length > 15) {
+        session.lastStderrLines = session.lastStderrLines.slice(-15);
+      }
+    }
+  });
+
+  proc.on('error', (err) => {
+    if (session.proc !== proc) return;
+    session.proc = null;
+    session.status = 'error';
+    session.error = `ไม่สามารถรัน FFmpeg ได้: ${err.message}`;
+  });
+
+  proc.on('close', () => {
+    if (session.proc !== proc) return;
+    session.proc = null;
+    if (!session.intentionallyStopped && session.clients.size > 0) {
+      session.status = 'error';
+      session.error = formatDshowError(session.lastStderrLines, deviceName);
+    } else if (session.intentionallyStopped) {
+      session.status = 'stopped';
+    }
+  });
+}
+
+export async function ensureDshowStream(
+  sourceId: string,
+  config: DshowSourceConfig
+): Promise<{ streamUrl: string; configKey: string }> {
+  await ensureHttpServer();
+
+  const configKey = makeConfigKey(config);
+  let session = sessions.get(sourceId);
+
+  if (!session) {
+    session = {
+      sourceId,
+      config: { ...config },
+      configKey,
+      proc: null,
+      clients: new Set(),
+      status: 'stopped',
+      error: null,
+      lastFrame: null,
+      frameBuffer: Buffer.alloc(0),
+      idleTimer: null,
+      lastStderrLines: [],
+      intentionallyStopped: false,
+    };
+    sessions.set(sourceId, session);
+    startFfmpegForSession(session);
+  } else {
+    const changed = session.configKey !== configKey;
+    session.config = { ...config };
+    session.configKey = configKey;
+    if (changed || session.status === 'error' || !session.proc) {
+      session.lastFrame = null;
+      startFfmpegForSession(session);
+    }
+  }
+
+  return {
+    streamUrl: makeStreamUrl(sourceId) ?? '',
+    configKey,
+  };
+}
+
+export function stopDshowStream(sourceId: string): void {
+  const session = sessions.get(sourceId);
+  if (!session) return;
+  if (session.idleTimer) {
+    clearTimeout(session.idleTimer);
+    session.idleTimer = null;
+  }
+  stopSessionProcess(session);
+  for (const client of session.clients) {
+    try {
+      client.end();
+    } catch {
+      // Ignore
+    }
+  }
+  session.clients.clear();
+  sessions.delete(sourceId);
+}
+
+export function getDshowStatus(sourceId: string): DshowSessionStatus {
+  const session = sessions.get(sourceId);
+  if (!session) {
+    return { status: 'stopped', error: null, streamUrl: null };
+  }
+  return {
+    status: session.status,
+    error: session.error,
+    streamUrl: makeStreamUrl(sourceId),
+  };
+}
+
+export async function openDshowDialog(
+  sourceId: string,
+  deviceName: string,
+  dialogType: 'crossbar' | 'video'
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanName = deviceName.trim();
+  if (!cleanName) {
+    return { ok: false, error: 'กรุณาเลือกอุปกรณ์ก่อนเปิดหน้าต่างตั้งค่า' };
+  }
+
+  // Pause any active ffmpeg process holding the same capture device
+  const pausedSessions: DshowSession[] = [];
+  for (const s of sessions.values()) {
+    if ((s.sourceId === sourceId || s.config.deviceName.trim() === cleanName) && s.proc) {
+      stopSessionProcess(s);
+      pausedSessions.push(s);
+    }
+  }
+
+  await new Promise((r) => setTimeout(r, 250));
+
+  const flag =
+    dialogType === 'crossbar'
+      ? '-show_video_crossbar_connection_dialog'
+      : '-show_video_device_dialog';
+
+  const result = await new Promise<{ ok: boolean; error?: string }>((resolve) => {
+    const ffmpegPath = resolveFfmpegPath();
+    let proc: ChildProcess;
+
+    try {
+      proc = spawn(
+        ffmpegPath,
+        [
+          '-hide_banner',
+          '-f',
+          'dshow',
+          flag,
+          'true',
+          '-i',
+          `video=${cleanName}`,
+          '-t',
+          '0.1',
+          '-f',
+          'null',
+          '-',
+        ],
+        { windowsHide: true }
+      );
+    } catch (err) {
+      resolve({
+        ok: false,
+        error: err instanceof Error ? err.message : 'ไม่สามารถเปิดหน้าต่างตั้งค่าได้',
+      });
+      return;
+    }
+
+    let stderrText = '';
+    const timeoutId = setTimeout(() => {
+      try {
+        proc.kill('SIGKILL');
+      } catch {
+        // Ignore
+      }
+      resolve({ ok: true });
+    }, 120000);
+
+    proc.stderr?.on('data', (chunk: Buffer) => {
+      stderrText += chunk.toString('utf-8');
+    });
+
+    proc.on('error', (err) => {
+      clearTimeout(timeoutId);
+      resolve({ ok: false, error: err.message });
+    });
+
+    proc.on('close', (code) => {
+      clearTimeout(timeoutId);
+      if (code !== 0 && /could not find|error/i.test(stderrText)) {
+        resolve({ ok: false, error: stderrText.trim().split(/\r?\n/).slice(-1)[0] });
+        return;
+      }
+      resolve({ ok: true });
+    });
+  });
+
+  // Restart paused streams so live view resumes immediately after dialog closes
+  for (const s of pausedSessions) {
+    if (sessions.has(s.sourceId) && s.clients.size > 0) {
+      startFfmpegForSession(s);
+    }
+  }
+
+  return result;
+}
+
+export async function destroyAllDshowStreams(): Promise<void> {
+  for (const sourceId of Array.from(sessions.keys())) {
+    stopDshowStream(sourceId);
+  }
+  const srv = httpServer;
+  httpServer = null;
+  httpPort = 0;
+  serverStartPromise = null;
+
+  if (srv) {
+    await new Promise<void>((resolve) => {
+      srv.close(() => resolve());
+    });
+  }
+}

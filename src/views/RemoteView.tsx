@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Cable,
   Camera,
   Clock,
   Eye,
@@ -51,6 +52,8 @@ function sourceIcon(type: SourceType): React.ReactNode {
       return <Film className="h-4 w-4" aria-hidden="true" />;
     case 'camera':
       return <Camera className="h-4 w-4" aria-hidden="true" />;
+    case 'dshow':
+      return <Cable className="h-4 w-4" aria-hidden="true" />;
     case 'desktop':
       return <Monitor className="h-4 w-4" aria-hidden="true" />;
     case 'browser':

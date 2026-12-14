@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import type { ScalingMode, StudioSource, TimerState } from '../types/studio';
+import React, { useEffect, useRef, useState } from 'react';
+import type { DshowSourceConfig, ScalingMode, StudioSource, TimerState } from '../types/studio';
 import { useMediaStream } from '../hooks/useMediaStream';
 import { resolveMediaLoopMode, toMediaUrl } from '../utils/mediaUrl';
 import { MediaThumbnail } from './MediaThumbnail';
@@ -20,6 +20,136 @@ const SCALING_CLASS: Record<ScalingMode, string> = {
   contain: 'object-contain',
   cover: 'object-cover',
   fill: 'object-fill',
+};
+
+interface DshowViewportProps {
+  sourceId: string;
+  sourceName: string;
+  config?: DshowSourceConfig;
+  role: 'thumbnail' | 'monitor' | 'output';
+  objectClass: string;
+  refreshNonce: number;
+}
+
+const DshowViewport: React.FC<DshowViewportProps> = ({
+  sourceId,
+  sourceName,
+  config,
+  role,
+  objectClass,
+  refreshNonce,
+}) => {
+  const [streamUrl, setStreamUrl] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const deviceName = config?.deviceName ?? '';
+  const crossbarPin = config?.crossbarPin ?? 1;
+  const videoStandard = config?.videoStandard ?? 'auto';
+  const deinterlace = config?.deinterlace ?? true;
+
+  useEffect(() => {
+    if (!deviceName.trim()) {
+      setStreamUrl(null);
+      setLoaded(false);
+      setErrorMsg('ยังไม่ได้เลือกอุปกรณ์ Analog AV / DirectShow');
+      return;
+    }
+
+    let cancelled = false;
+    setLoaded(false);
+    setErrorMsg(null);
+
+    void window.ledApi
+      .ensureDshowStream(sourceId, {
+        deviceName,
+        crossbarPin,
+        videoStandard,
+        deinterlace,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        setStreamUrl(`${res.streamUrl}?r=${refreshNonce}&k=${encodeURIComponent(res.configKey)}`);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setErrorMsg(
+          err instanceof Error ? err.message : 'ไม่สามารถเริ่มการรับภาพ DirectShow ได้'
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceId, deviceName, crossbarPin, videoStandard, deinterlace, refreshNonce]);
+
+  // Poll session status while waiting for first frame so driver/pin errors show clearly
+  useEffect(() => {
+    if (!streamUrl || loaded || errorMsg) return;
+    let cancelled = false;
+
+    const timerId = window.setInterval(() => {
+      void window.ledApi.getDshowStatus(sourceId).then((st) => {
+        if (cancelled) return;
+        if (st.status === 'error' && st.error) {
+          setErrorMsg(st.error);
+        }
+      });
+    }, 1200);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timerId);
+    };
+  }, [sourceId, streamUrl, loaded, errorMsg]);
+
+  if (errorMsg) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center bg-black p-3 text-center">
+        <span
+          className={`text-xs font-medium ${
+            role === 'output' ? 'text-black' : 'text-red-400'
+          }`}
+        >
+          {role === 'output' ? '' : 'ไม่พบสัญญาณภาพ'}
+        </span>
+        {role !== 'output' ? (
+          <span className="mt-1 line-clamp-2 max-w-[260px] text-[11px] text-zinc-400">
+            {errorMsg}
+          </span>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-full w-full bg-black">
+      {streamUrl ? (
+        <img
+          key={streamUrl}
+          src={streamUrl}
+          alt={sourceName}
+          draggable={false}
+          onLoad={() => {
+            setLoaded(true);
+            setErrorMsg(null);
+          }}
+          onError={() => {
+            setLoaded(false);
+            void window.ledApi.getDshowStatus(sourceId).then((st) => {
+              setErrorMsg(st.error ?? 'การเชื่อมต่อสัญญาณ Analog AV ขาดหาย กดรีเฟรชเพื่อลองใหม่');
+            });
+          }}
+          className={`h-full w-full bg-black ${objectClass} select-none`}
+        />
+      ) : null}
+      {!loaded && role !== 'output' ? (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/75 text-xs text-zinc-300">
+          กำลังเชื่อมต่อการ์ด Analog AV...
+        </div>
+      ) : null}
+    </div>
+  );
 };
 
 export const SourceRenderer: React.FC<SourceRendererProps> = ({
@@ -176,6 +306,19 @@ export const SourceRenderer: React.FC<SourceRendererProps> = ({
           }
         }}
         className={`h-full w-full bg-black ${objectClass}`}
+      />
+    );
+  }
+
+  if (source.type === 'dshow') {
+    return (
+      <DshowViewport
+        sourceId={source.id}
+        sourceName={source.name}
+        config={source.dshow}
+        role={role}
+        objectClass={objectClass}
+        refreshNonce={refreshNonce}
       />
     );
   }

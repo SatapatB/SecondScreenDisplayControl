@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Cable,
   Camera,
   Clock,
   Film,
@@ -9,11 +10,13 @@ import {
   Monitor,
   Plus,
   RefreshCw,
+  Sliders,
   Trash2,
   X,
 } from 'lucide-react';
 import type {
   DesktopSourceInfo,
+  DshowDeviceInfo,
   MediaItem,
   MediaLoopMode,
   SourceType,
@@ -41,6 +44,12 @@ const SOURCE_TYPES: { type: SourceType; label: string; desc: string; icon: React
     label: 'Camera / HDMI Card',
     desc: 'กล้องเว็บแคม หรือ Capture Card',
     icon: <Camera className="h-4 w-4" />,
+  },
+  {
+    type: 'dshow',
+    label: 'Analog AV / DirectShow',
+    desc: 'AVerMedia, การ์ด AV สายเหลือง (เลือก Composite ได้)',
+    icon: <Cable className="h-4 w-4" />,
   },
   {
     type: 'desktop',
@@ -100,6 +109,16 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
   const [timerBg, setTimerBg] = useState('#000000');
   const [timerLabel, setTimerLabel] = useState('');
 
+  // DirectShow / Analog AV fields
+  const [dshowDevices, setDshowDevices] = useState<DshowDeviceInfo[]>([]);
+  const [dshowDeviceName, setDshowDeviceName] = useState('');
+  const [dshowPin, setDshowPin] = useState<number>(1);
+  const [dshowStandard, setDshowStandard] = useState<'auto' | 'pal' | 'ntsc'>('auto');
+  const [dshowDeinterlace, setDshowDeinterlace] = useState(true);
+  const [loadingDshow, setLoadingDshow] = useState(false);
+  const [dshowDialogBusy, setDshowDialogBusy] = useState(false);
+  const [dshowDialogMsg, setDshowDialogMsg] = useState('');
+
   const refreshCameras = async () => {
     try {
       // Request permission briefly if labels are hidden
@@ -140,6 +159,22 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
     }
   };
 
+  const refreshDshowDevices = async () => {
+    setLoadingDshow(true);
+    setDshowDialogMsg('');
+    try {
+      const list = await window.ledApi.listDshowDevices();
+      setDshowDevices(list);
+      if (!dshowDeviceName && list.length > 0) {
+        const preferred =
+          list.find((d) => /aver|volar|analog|capture|av|usb/i.test(d.name)) ?? list[0];
+        setDshowDeviceName(preferred.name);
+      }
+    } finally {
+      setLoadingDshow(false);
+    }
+  };
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -158,6 +193,11 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       setZoomFactor(editingSource.browser?.zoomFactor ?? 1);
       setTimerBg(editingSource.timerConfig?.backgroundColor ?? '#000000');
       setTimerLabel(editingSource.timerConfig?.label ?? '');
+      setDshowDeviceName(editingSource.dshow?.deviceName ?? '');
+      setDshowPin(editingSource.dshow?.crossbarPin ?? 1);
+      setDshowStandard(editingSource.dshow?.videoStandard ?? 'auto');
+      setDshowDeinterlace(editingSource.dshow?.deinterlace ?? true);
+      setDshowDialogMsg('');
     } else {
       setType('media');
       setName('');
@@ -173,6 +213,11 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       setZoomFactor(1);
       setTimerBg('#000000');
       setTimerLabel('');
+      setDshowDeviceName('');
+      setDshowPin(1);
+      setDshowStandard('auto');
+      setDshowDeinterlace(true);
+      setDshowDialogMsg('');
     }
   }, [isOpen, editingSource]);
 
@@ -182,6 +227,8 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       void refreshCameras();
     } else if (type === 'desktop') {
       void refreshDesktopSources();
+    } else if (type === 'dshow') {
+      void refreshDshowDevices();
     }
   }, [isOpen, type]);
 
@@ -221,6 +268,7 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       if (type === 'media') finalName = mediaItems[0]?.name ?? 'Media Playlist';
       else if (type === 'camera') finalName = cameraLabel || 'Camera Input';
       else if (type === 'desktop') finalName = desktopName || 'Screen Capture';
+      else if (type === 'dshow') finalName = dshowDeviceName || 'Analog AV Input';
       else if (type === 'browser') finalName = 'Web Browser';
       else finalName = 'Countdown Timer';
     }
@@ -271,6 +319,13 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       base.timerConfig = {
         backgroundColor: timerBg,
         label: timerLabel.trim(),
+      };
+    } else if (type === 'dshow') {
+      base.dshow = {
+        deviceName: dshowDeviceName.trim(),
+        crossbarPin: dshowPin,
+        videoStandard: dshowStandard,
+        deinterlace: dshowDeinterlace,
       };
     }
 
@@ -627,6 +682,186 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                   className="h-8 w-12 cursor-pointer rounded border border-zinc-700 bg-transparent"
                 />
                 <span className="text-xs text-zinc-400">{timerBg}</span>
+              </div>
+            </div>
+          ) : null}
+
+          {type === 'dshow' ? (
+            <div className="space-y-3.5 rounded-xl border border-zinc-800 bg-[#0d1017] p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-zinc-200">
+                  เลือกการ์ด Analog AV / DirectShow (AVerMedia)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void refreshDshowDevices()}
+                  className="flex items-center gap-1 rounded bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
+                >
+                  <RefreshCw className={`h-3 w-3 ${loadingDshow ? 'animate-spin' : ''}`} />
+                  <span>รีเฟรช</span>
+                </button>
+              </div>
+
+              {dshowDevices.length > 0 ? (
+                <select
+                  value={dshowDeviceName}
+                  onChange={(e) => setDshowDeviceName(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-700 bg-[#0b0d12] px-3 py-2 text-sm text-white"
+                >
+                  {dshowDevices.map((dev) => (
+                    <option key={dev.name} value={dev.name}>
+                      {dev.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-xs text-amber-300/90">
+                  {loadingDshow
+                    ? 'กำลังค้นหาอุปกรณ์ DirectShow...'
+                    : 'ไม่พบอุปกรณ์ DirectShow — ตรวจสอบว่าเสียบ USB และลงไดรเวอร์ AVerMedia แล้ว หรือกรอกชื่ออุปกรณ์ด้านล่าง'}
+                </p>
+              )}
+
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">
+                  ชื่ออุปกรณ์ DirectShow (แก้เองได้หากไม่ขึ้นในรายการ)
+                </label>
+                <input
+                  type="text"
+                  value={dshowDeviceName}
+                  onChange={(e) => setDshowDeviceName(e.target.value)}
+                  placeholder="เช่น AVerMedia BDA Analog Capture"
+                  className="w-full rounded-lg border border-zinc-700 bg-[#0b0d12] px-3 py-1.5 text-xs text-white"
+                />
+              </div>
+
+              {/* Crossbar Pin Picker */}
+              <div>
+                <div className="mb-1.5 text-xs font-semibold text-zinc-300">
+                  ช่องรับสัญญาณ (Crossbar Input Pin)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { pin: 1, label: 'Composite สายเหลือง (Pin 1)' },
+                      { pin: 2, label: 'S-Video / AV2 (Pin 2)' },
+                      { pin: 0, label: 'Tuner / Pin 0' },
+                      { pin: 3, label: 'Pin 3' },
+                      { pin: -1, label: 'อัตโนมัติ' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.pin}
+                      type="button"
+                      onClick={() => setDshowPin(opt.pin)}
+                      className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                        dshowPin === opt.pin
+                          ? 'border-[#3b6fd8] bg-[#3b6fd8]/25 text-white'
+                          : 'border-zinc-700 bg-[#141822] text-zinc-300 hover:border-zinc-500'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Video Standard & Deinterlace */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-[#141519] p-0.5">
+                  {(
+                    [
+                      { id: 'auto', label: 'ระบบภาพอัตโนมัติ' },
+                      { id: 'pal', label: 'PAL 576i (ไทย)' },
+                      { id: 'ntsc', label: 'NTSC 480i' },
+                    ] as const
+                  ).map((std) => (
+                    <button
+                      key={std.id}
+                      type="button"
+                      onClick={() => setDshowStandard(std.id)}
+                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                        dshowStandard === std.id
+                          ? 'bg-[#3b6fd8] text-white'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {std.label}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={dshowDeinterlace}
+                    onChange={(e) => setDshowDeinterlace(e.target.checked)}
+                    className="h-3.5 w-3.5 cursor-pointer accent-[#3b6fd8]"
+                  />
+                  <span>ลดเส้นลายภาพ (Deinterlace)</span>
+                </label>
+              </div>
+
+              {/* Native Windows Driver Dialogs */}
+              <div className="space-y-2 border-t border-white/[0.07] pt-3">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={dshowDialogBusy || !dshowDeviceName.trim()}
+                    onClick={async () => {
+                      setDshowDialogBusy(true);
+                      setDshowDialogMsg('กำลังเปิดหน้าต่าง Crossbar ของ Windows...');
+                      const res = await window.ledApi.openDshowDialog(
+                        editingSource?.id ?? 'preview-modal',
+                        dshowDeviceName,
+                        'crossbar'
+                      );
+                      setDshowDialogBusy(false);
+                      setDshowDialogMsg(
+                        res.ok
+                          ? 'ตั้งค่า Crossbar เสร็จแล้ว'
+                          : res.error ?? 'ไม่สามารถเปิดหน้าต่าง Crossbar ได้'
+                      );
+                    }}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-[#1c1e24] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-[#252830] disabled:opacity-40"
+                  >
+                    <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>ตั้งค่า Crossbar (เลือก Composite)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={dshowDialogBusy || !dshowDeviceName.trim()}
+                    onClick={async () => {
+                      setDshowDialogBusy(true);
+                      setDshowDialogMsg('กำลังเปิดหน้าต่างตั้งค่า PAL / NTSC...');
+                      const res = await window.ledApi.openDshowDialog(
+                        editingSource?.id ?? 'preview-modal',
+                        dshowDeviceName,
+                        'video'
+                      );
+                      setDshowDialogBusy(false);
+                      setDshowDialogMsg(
+                        res.ok
+                          ? 'ตั้งค่า PAL / NTSC เสร็จแล้ว'
+                          : res.error ?? 'ไม่สามารถเปิดหน้าต่าง Video ได้'
+                      );
+                    }}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-[#1c1e24] px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-[#252830] disabled:opacity-40"
+                  >
+                    <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>ตั้งค่า PAL / NTSC (ไดรเวอร์การ์ด)</span>
+                  </button>
+                </div>
+                {dshowDialogMsg ? (
+                  <p className="text-[11px] text-zinc-400">{dshowDialogMsg}</p>
+                ) : (
+                  <p className="text-[11px] text-zinc-500">
+                    แนะนำ: หากเสียบสาย RCA สีเหลือง ให้เลือก{' '}
+                    <span className="text-zinc-300">Composite สายเหลือง (Pin 1)</span> หรือกด{' '}
+                    <span className="text-zinc-300">ตั้งค่า Crossbar</span> เพื่อเลือก Composite จากไดรเวอร์โดยตรง
+                  </p>
+                )}
               </div>
             </div>
           ) : null}

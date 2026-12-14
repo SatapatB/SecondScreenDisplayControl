@@ -4,6 +4,17 @@
 
 ---
 
+## [1.0.9] - 2026-12-14
+
+### Added
+- **แหล่งสัญญาณใหม่ `Analog AV / DirectShow` (รองรับ AVerMedia Volar T2 และการ์ด AV สายเหลืองโดยตรง)** — ไม่ต้องเปิด OBS ซ้อนอีกต่อไป:
+  - ฝัง **FFmpeg (`ffmpeg-static`)** ไว้ในตัวโปรแกรม (`asarUnpack`) พร้อมดึงรายชื่ออุปกรณ์ DirectShow ใน Windows อัตโนมัติ
+  - เลือกขาอินพุต **Crossbar Input Pin** ได้ทันทีในหน้าเพิ่ม/แก้ไข Source และแผง Inspector: **`Composite สายเหลือง (Pin 1)`**, `S-Video (Pin 2)`, `Tuner (Pin 0)`, `Pin 3` หรือ `อัตโนมัติ`
+  - มีปุ่มเปิดหน้าต่างตั้งค่าไดรเวอร์การ์ดของ Windows โดยตรง (**ตั้งค่า Crossbar** และ **ตั้งค่า PAL / NTSC**) พร้อมตัวเลือกบังคับระบบภาพ `Auto / PAL 576i / NTSC 480i` และลดเส้นลายภาพ (`Deinterlace yadif`)
+  - ใช้สถาปัตยกรรมดึงสัญญาณ **1 กระบวนการต่อการ์ด** แล้วแจกภาพผ่าน localhost MJPEG ไปทั้งจอควบคุม (`Multiview / Program`) และจอ `LED Output` พร้อมกัน แก้ปัญหาการ์ด TV Tuner ล็อกเปิด 2 จอไม่ได้
+
+---
+
 ## [1.0.8] - 2026-12-12
 
 ### Improved

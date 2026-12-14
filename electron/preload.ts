@@ -1,7 +1,9 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { RemoteCommand, RemoteNetworkUrl, RemoteStatus } from './remoteServer';
+import type { DshowDeviceInfo, DshowSessionStatus, DshowSourceConfig } from './dshowManager';
 
 export type { RemoteCommand, RemoteNetworkUrl, RemoteStatus };
+export type { DshowDeviceInfo, DshowSessionStatus, DshowSourceConfig };
 
 export interface DisplayInfo {
   id: number;
@@ -142,6 +144,28 @@ const api = {
     ipcRenderer.on('remote:command', handler);
     return () => ipcRenderer.removeListener('remote:command', handler);
   },
+
+  listDshowDevices: (): Promise<DshowDeviceInfo[]> =>
+    ipcRenderer.invoke('dshow:list-devices'),
+
+  ensureDshowStream: (
+    sourceId: string,
+    config: DshowSourceConfig
+  ): Promise<{ streamUrl: string; configKey: string }> =>
+    ipcRenderer.invoke('dshow:ensure-stream', sourceId, config),
+
+  stopDshowStream: (sourceId: string): Promise<void> =>
+    ipcRenderer.invoke('dshow:stop-stream', sourceId),
+
+  getDshowStatus: (sourceId: string): Promise<DshowSessionStatus> =>
+    ipcRenderer.invoke('dshow:status', sourceId),
+
+  openDshowDialog: (
+    sourceId: string,
+    deviceName: string,
+    dialogType: 'crossbar' | 'video'
+  ): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('dshow:open-dialog', sourceId, deviceName, dialogType),
 };
 
 contextBridge.exposeInMainWorld('ledApi', api);

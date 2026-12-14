@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Cable,
   Camera,
   Clock,
   Film,
@@ -56,6 +57,7 @@ interface MultiviewGridProps {
 const TYPE_META: Record<SourceType, { label: string; icon: React.ReactNode }> = {
   media: { label: 'Media', icon: <Film className="h-3 w-3" aria-hidden="true" /> },
   camera: { label: 'Camera', icon: <Camera className="h-3 w-3" aria-hidden="true" /> },
+  dshow: { label: 'Analog AV', icon: <Cable className="h-3 w-3" aria-hidden="true" /> },
   desktop: { label: 'Capture', icon: <Monitor className="h-3 w-3" aria-hidden="true" /> },
   browser: { label: 'Web', icon: <Globe className="h-3 w-3" aria-hidden="true" /> },
   timer: { label: 'Timer', icon: <Clock className="h-3 w-3" aria-hidden="true" /> },
@@ -345,6 +347,16 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                           {source.type === 'media' &&
                             `${source.media?.items.length ?? 0} ไฟล์ใน Playlist`}
                           {source.type === 'camera' && (source.camera?.deviceLabel || 'Camera')}
+                          {source.type === 'dshow' &&
+                            `${source.dshow?.deviceName || 'Analog AV'}${
+                              source.dshow?.crossbarPin === 1
+                                ? ' (Composite)'
+                                : source.dshow?.crossbarPin === 2
+                                ? ' (S-Video)'
+                                : source.dshow?.crossbarPin === 0
+                                ? ' (Tuner)'
+                                : ''
+                            }`}
                           {source.type === 'desktop' &&
                             (source.desktop?.sourceName || 'Screen/Window')}
                           {source.type === 'browser' && (source.browser?.url || 'Web URL')}
@@ -430,6 +442,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                       ) : null}
 
                       {(source.type === 'camera' ||
+                        source.type === 'dshow' ||
                         source.type === 'desktop' ||
                         source.type === 'browser') && (
                         <button

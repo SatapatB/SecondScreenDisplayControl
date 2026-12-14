@@ -1,4 +1,4 @@
-export type SourceType = 'media' | 'camera' | 'desktop' | 'browser' | 'timer';
+export type SourceType = 'media' | 'camera' | 'desktop' | 'browser' | 'timer' | 'dshow';
 
 export type ScalingMode = 'contain' | 'cover' | 'fill';
 
@@ -49,6 +49,7 @@ export interface StudioSource {
     backgroundColor: string;
     label: string;
   };
+  dshow?: DshowSourceConfig;
 }
 
 export type TimerMode = 'countdown' | 'countup';
@@ -146,6 +147,24 @@ export interface PickedMediaFile {
   kind: 'video' | 'image';
 }
 
+export interface DshowDeviceInfo {
+  name: string;
+  alternativeName?: string;
+}
+
+export interface DshowSourceConfig {
+  deviceName: string;
+  crossbarPin: number;
+  videoStandard: 'auto' | 'pal' | 'ntsc';
+  deinterlace: boolean;
+}
+
+export interface DshowSessionStatus {
+  status: 'stopped' | 'starting' | 'streaming' | 'error';
+  error: string | null;
+  streamUrl: string | null;
+}
+
 export interface RemoteNetworkUrl {
   name: string;
   address: string;
@@ -226,6 +245,18 @@ export interface LedApi {
   setRemoteRequirePin: (requirePin: boolean) => Promise<RemoteStatus>;
   onRemoteStatusChanged: (cb: (status: RemoteStatus) => void) => () => void;
   onRemoteCommand: (cb: (cmd: RemoteCommand) => void) => () => void;
+  listDshowDevices: () => Promise<DshowDeviceInfo[]>;
+  ensureDshowStream: (
+    sourceId: string,
+    config: DshowSourceConfig
+  ) => Promise<{ streamUrl: string; configKey: string }>;
+  stopDshowStream: (sourceId: string) => Promise<void>;
+  getDshowStatus: (sourceId: string) => Promise<DshowSessionStatus>;
+  openDshowDialog: (
+    sourceId: string,
+    deviceName: string,
+    dialogType: 'crossbar' | 'video'
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 declare global {

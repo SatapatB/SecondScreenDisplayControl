@@ -781,6 +781,143 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   );
                 })()
               ) : null}
+
+              {selectedSource.type === 'dshow' && selectedSource.dshow ? (
+                <div className="space-y-3 py-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-zinc-200">
+                      ตั้งค่า Analog AV / Crossbar
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onRefreshSource(selectedSource.id)}
+                      className="bento-focus flex cursor-pointer items-center gap-1 rounded-lg border border-white/[0.08] bg-[#1c1e24] px-2 py-1 text-[11px] font-medium text-zinc-200 hover:bg-[#252830]"
+                    >
+                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                      <span>รีเฟรช</span>
+                    </button>
+                  </div>
+
+                  <div className="truncate text-[11px] text-zinc-400">
+                    อุปกรณ์: {selectedSource.dshow.deviceName || 'ยังไม่เลือก'}
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 text-[11px] text-zinc-400">
+                      ช่องสัญญาณ (Crossbar Pin)
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(
+                        [
+                          { pin: 1, label: 'Composite (Pin 1)' },
+                          { pin: 2, label: 'S-Video (Pin 2)' },
+                          { pin: 0, label: 'Tuner (Pin 0)' },
+                          { pin: -1, label: 'อัตโนมัติ' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.pin}
+                          type="button"
+                          onClick={() =>
+                            onUpdateSource({
+                              ...selectedSource,
+                              dshow: {
+                                ...selectedSource.dshow!,
+                                crossbarPin: opt.pin,
+                              },
+                            })
+                          }
+                          className={`bento-focus cursor-pointer rounded-xl border py-1.5 text-[11px] font-medium transition ${
+                            selectedSource.dshow!.crossbarPin === opt.pin
+                              ? 'border-[#3b6fd8] bg-[#3b6fd8]/25 text-white'
+                              : 'border-white/[0.08] bg-[#1c1e24] text-zinc-300 hover:bg-[#252830]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'auto', label: 'Auto' },
+                        { id: 'pal', label: 'PAL' },
+                        { id: 'ntsc', label: 'NTSC' },
+                      ] as const
+                    ).map((std) => (
+                      <button
+                        key={std.id}
+                        type="button"
+                        onClick={() =>
+                          onUpdateSource({
+                            ...selectedSource,
+                            dshow: {
+                              ...selectedSource.dshow!,
+                              videoStandard: std.id,
+                            },
+                          })
+                        }
+                        className={`bento-focus cursor-pointer rounded-xl border py-1.5 text-[11px] font-medium transition ${
+                          selectedSource.dshow!.videoStandard === std.id
+                            ? 'border-[#3b6fd8] bg-[#3b6fd8]/25 text-white'
+                            : 'border-white/[0.08] bg-[#1c1e24] text-zinc-300 hover:bg-[#252830]'
+                        }`}
+                      >
+                        {std.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={selectedSource.dshow.deinterlace}
+                      onChange={(e) =>
+                        onUpdateSource({
+                          ...selectedSource,
+                          dshow: {
+                            ...selectedSource.dshow!,
+                            deinterlace: e.target.checked,
+                          },
+                        })
+                      }
+                      className="h-3.5 w-3.5 cursor-pointer accent-[#3b6fd8]"
+                    />
+                    <span>ลดเส้นลายภาพ (Deinterlace)</span>
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void window.ledApi.openDshowDialog(
+                          selectedSource.id,
+                          selectedSource.dshow!.deviceName,
+                          'crossbar'
+                        )
+                      }
+                      className="bento-focus cursor-pointer rounded-xl border border-white/[0.08] bg-[#1c1e24] py-2 text-[11px] font-medium text-zinc-200 hover:bg-[#252830]"
+                    >
+                      หน้าต่าง Crossbar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void window.ledApi.openDshowDialog(
+                          selectedSource.id,
+                          selectedSource.dshow!.deviceName,
+                          'video'
+                        )
+                      }
+                      className="bento-focus cursor-pointer rounded-xl border border-white/[0.08] bg-[#1c1e24] py-2 text-[11px] font-medium text-zinc-200 hover:bg-[#252830]"
+                    >
+                      ตั้งค่า PAL/NTSC
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div className="py-6 text-xs text-zinc-400">เลือก Source เพื่อตั้งค่า</div>

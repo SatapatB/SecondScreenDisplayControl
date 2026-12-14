@@ -348,6 +348,8 @@ export const ControlView: React.FC = () => {
     const target = state.sources.find((s) => s.id === id);
     if (target?.type === 'browser') {
       void window.ledApi.destroyBrowserSource(id);
+    } else if (target?.type === 'dshow') {
+      void window.ledApi.stopDshowStream(id);
     }
 
     setState((prev) => {
@@ -852,7 +854,12 @@ export const ControlView: React.FC = () => {
     const q = searchQuery.trim().toLowerCase();
     return state.sources.filter((src) => {
       if (categoryFilter === 'media' && src.type !== 'media') return false;
-      if (categoryFilter === 'live' && src.type !== 'camera' && src.type !== 'desktop')
+      if (
+        categoryFilter === 'live' &&
+        src.type !== 'camera' &&
+        src.type !== 'dshow' &&
+        src.type !== 'desktop'
+      )
         return false;
       if (categoryFilter === 'browser' && src.type !== 'browser') return false;
       if (categoryFilter === 'timer' && src.type !== 'timer') return false;
