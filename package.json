@@ -1,6 +1,6 @@
 {
   "name": "led-screen-studio",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "LED Screen Studio - Dual-display HDMI LED controller with OBS-style Multiview, DSK Overlays, and Countdown Timer",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -9,8 +9,9 @@
     "dev:electron": "tsc -p tsconfig.electron.json && wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "build": "tsc -p tsconfig.electron.json && vite build",
+    "fetch:mediamtx": "node scripts/fetch-mediamtx.mjs",
     "start": "npm run build && electron .",
-    "build:win": "npm run build && electron-builder --win"
+    "build:win": "npm run fetch:mediamtx && npm run build && electron-builder --win"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-thai": "^5.3.1",
@@ -49,6 +50,12 @@
     ],
     "asarUnpack": [
       "node_modules/ffmpeg-static/ffmpeg.exe"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/bin/mediamtx.exe",
+        "to": "bin/mediamtx.exe"
+      }
     ],
     "win": {
       "signAndEditExecutable": false,

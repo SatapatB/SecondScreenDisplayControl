@@ -1,9 +1,16 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { RemoteCommand, RemoteNetworkUrl, RemoteStatus } from './remoteServer';
 import type { DshowDeviceInfo, DshowSessionStatus, DshowSourceConfig } from './dshowManager';
+import type {
+  MediamtxPathStatus,
+  MediamtxStatus,
+  StreamNetworkEndpoint,
+  StreamSourceConfig,
+} from './mediamtxManager';
 
 export type { RemoteCommand, RemoteNetworkUrl, RemoteStatus };
 export type { DshowDeviceInfo, DshowSessionStatus, DshowSourceConfig };
+export type { MediamtxPathStatus, MediamtxStatus, StreamNetworkEndpoint, StreamSourceConfig };
 
 export interface DisplayInfo {
   id: number;
@@ -166,6 +173,15 @@ const api = {
     dialogType: 'crossbar' | 'video'
   ): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('dshow:open-dialog', sourceId, deviceName, dialogType),
+
+  ensureMediamtx: (streamPath?: string): Promise<MediamtxStatus> =>
+    ipcRenderer.invoke('mediamtx:ensure', streamPath),
+
+  getMediamtxStatus: (streamPath?: string): Promise<MediamtxStatus> =>
+    ipcRenderer.invoke('mediamtx:status', streamPath),
+
+  getMediamtxPathStatus: (streamPath: string): Promise<MediamtxPathStatus> =>
+    ipcRenderer.invoke('mediamtx:path-status', streamPath),
 };
 
 contextBridge.exposeInMainWorld('ledApi', api);

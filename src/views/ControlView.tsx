@@ -861,6 +861,7 @@ export const ControlView: React.FC = () => {
         categoryFilter === 'live' &&
         src.type !== 'camera' &&
         src.type !== 'dshow' &&
+        src.type !== 'stream' &&
         src.type !== 'desktop'
       )
         return false;

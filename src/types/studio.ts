@@ -1,4 +1,4 @@
-export type SourceType = 'media' | 'camera' | 'desktop' | 'browser' | 'timer' | 'dshow';
+export type SourceType = 'media' | 'camera' | 'desktop' | 'browser' | 'timer' | 'dshow' | 'stream';
 
 export type ScalingMode = 'contain' | 'cover' | 'fill';
 
@@ -52,6 +52,7 @@ export interface StudioSource {
     label: string;
   };
   dshow?: DshowSourceConfig;
+  stream?: StreamSourceConfig;
 }
 
 export type TimerMode = 'countdown' | 'countup';
@@ -169,6 +170,43 @@ export interface DshowSessionStatus {
   streamUrl: string | null;
 }
 
+export interface StreamSourceConfig {
+  streamPath: string;
+  preset?: 'dji' | 'phone' | 'custom';
+}
+
+export interface StreamNetworkEndpoint {
+  name: string;
+  address: string;
+  kind: 'wifi' | 'hotspot' | 'lan' | 'tailscale' | 'other';
+  rtmpUrl: string;
+  srtUrl: string;
+  qrDataUrl: string;
+}
+
+export interface MediamtxStatus {
+  running: boolean;
+  binaryFound: boolean;
+  error: string | null;
+  rtmpPort: number;
+  srtPort: number;
+  webrtcPort: number;
+  endpoints: StreamNetworkEndpoint[];
+  activePaths: string[];
+}
+
+export interface MediamtxPathStatus {
+  running: boolean;
+  ready: boolean;
+  streamPath: string;
+  whepUrl: string;
+  sourceType: string | null;
+  tracks: string[];
+  bytesReceived: number;
+  readersCount: number;
+  error: string | null;
+}
+
 export interface RemoteNetworkUrl {
   name: string;
   address: string;
@@ -261,6 +299,9 @@ export interface LedApi {
     deviceName: string,
     dialogType: 'crossbar' | 'video'
   ) => Promise<{ ok: boolean; error?: string }>;
+  ensureMediamtx: (streamPath?: string) => Promise<MediamtxStatus>;
+  getMediamtxStatus: (streamPath?: string) => Promise<MediamtxStatus>;
+  getMediamtxPathStatus: (streamPath: string) => Promise<MediamtxPathStatus>;
 }
 
 declare global {

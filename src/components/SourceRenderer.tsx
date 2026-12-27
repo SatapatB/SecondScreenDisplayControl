@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { DshowSourceConfig, ScalingMode, StudioSource, TimerState } from '../types/studio';
+import type {
+  DshowSourceConfig,
+  ScalingMode,
+  StreamSourceConfig,
+  StudioSource,
+  TimerState,
+} from '../types/studio';
 import { useMediaStream } from '../hooks/useMediaStream';
+import { useWhepStream } from '../hooks/useWhepStream';
 import { resolveMediaLoopMode, toMediaUrl } from '../utils/mediaUrl';
 import { MediaThumbnail } from './MediaThumbnail';
 import { TimerDisplay } from './TimerDisplay';
@@ -20,6 +27,93 @@ const SCALING_CLASS: Record<ScalingMode, string> = {
   contain: 'object-contain',
   cover: 'object-cover',
   fill: 'object-fill',
+};
+
+interface StreamViewportProps {
+  config?: StreamSourceConfig;
+  role: 'thumbnail' | 'monitor' | 'output';
+  objectClass: string;
+  shouldPlayAudio: boolean;
+  volume: number;
+  refreshNonce: number;
+}
+
+const StreamViewport: React.FC<StreamViewportProps> = ({
+  config,
+  role,
+  objectClass,
+  shouldPlayAudio,
+  volume,
+  refreshNonce,
+}) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamPath = (config?.streamPath || 'dji').trim().replace(/^\/+|\/+$/g, '') || 'dji';
+  const { stream, state, error } = useWhepStream(streamPath, refreshNonce);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+    if (stream) {
+      void el.play().catch(() => {
+        // Ignore autoplay rejection
+      });
+    }
+  }, [stream]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.muted = !shouldPlayAudio;
+    el.volume = Math.max(0, Math.min(1, volume));
+  }, [shouldPlayAudio, volume, stream]);
+
+  if (state === 'error' && error) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center bg-black p-3 text-center">
+        {role !== 'output' ? (
+          <>
+            <span className="text-xs font-medium text-red-400">MediaMTX ขัดข้อง</span>
+            <span className="mt-1 line-clamp-2 max-w-[260px] text-[11px] text-zinc-400">
+              {error}
+            </span>
+          </>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-full w-full bg-black">
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted={!shouldPlayAudio}
+        className={`h-full w-full bg-black ${objectClass}`}
+      />
+      {!stream ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 p-3 text-center">
+          {role !== 'output' ? (
+            <>
+              <span className="text-xs font-medium text-zinc-200">
+                {state === 'connecting'
+                  ? 'กำลังเชื่อมต่อภาพสด...'
+                  : state === 'starting'
+                  ? 'กำลังเปิดเซิร์ฟเวอร์รับภาพ...'
+                  : 'รอสัญญาณจากโดรน / มือถือ'}
+              </span>
+              <span className="mt-1 font-mono text-[10px] text-zinc-400">
+                /{streamPath}
+              </span>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
 };
 
 interface DshowViewportProps {
@@ -325,6 +419,19 @@ export const SourceRenderer: React.FC<SourceRendererProps> = ({
         config={source.dshow}
         role={role}
         objectClass={objectClass}
+        refreshNonce={refreshNonce}
+      />
+    );
+  }
+
+  if (source.type === 'stream') {
+    return (
+      <StreamViewport
+        config={source.stream}
+        role={role}
+        objectClass={objectClass}
+        shouldPlayAudio={shouldPlayAudio}
+        volume={volume}
         refreshNonce={refreshNonce}
       />
     );

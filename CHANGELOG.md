@@ -4,6 +4,21 @@
 
 ---
 
+## [1.0.16] - 2026-12-27
+
+### Added
+- **ฝัง MediaMTX (`v1.23.0`) รองรับภาพสดจากโดรน DJI Mavic 2 Pro และกล้องมือถือผ่าน RTMP / SRT → WebRTC (WHEP)**:
+  - เพิ่มประเภท Source ใหม่ **`Drone / มือถือ (RTMP)`** พร้อม Preset สำหรับ **DJI Mavic / GO 4 / Fly** และ **กล้องมือถือ (Larix Broadcaster / PRISM Live Studio)** รองรับการตั้งชื่อ Stream Path แยกหลายกล้องพร้อมกัน (เช่น `/dji`, `/phone1`)
+  - ระบบรับภาพผ่าน **WebRTC (WHEP)** ดีเลย์ต่ำ (~0.3–0.8 วินาที) ไม่ต้องแปลงภาพซ้ำด้วย FFmpeg รองรับเสียงและต่อใหม่อัตโนมัติเมื่อสัญญาณหลุด
+  - ตรวจจับ IP ของเครื่องให้อัตโนมัติทุกเครือข่าย (**Wi-Fi / LAN / Hotspot** และ **Tailscale** สำหรับส่งภาพระยะไกลผ่าน 4G/5G) พร้อมปุ่มคัดลอกลิงก์ RTMP/SRT และ **QR Code** ทั้งในหน้าเพิ่ม Source และแผง Inspector
+  - แพ็กไฟล์ `mediamtx.exe` มากับตัวติดตั้ง Windows `.exe` อัตโนมัติผ่าน `scripts/fetch-mediamtx.mjs` และ GitHub Actions
+
+### Fixed
+- **แก้ปัญหากล้อง UVC / Wireless HDMI (เช่น Canon R8) เฟรมเรตตกเหลือ ~5 FPS เมื่อเปิดพร้อมการ์ด Analog AV / DirectShow**:
+  - ปิด `MediaFoundationVideoCapture` ใน Chromium (`electron/main.ts`) โดยไม่กระทบการจับภาพหน้าต่าง WGC และเพิ่ม `frameRate: { ideal: 30 }` ใน `src/hooks/useMediaStream.ts` เพื่อให้เปิดกล้องทั้งสองพร้อมกันได้ที่ **30 FPS เต็ม**
+
+---
+
 ## [1.0.15] - 2026-12-14
 
 ### Fixed

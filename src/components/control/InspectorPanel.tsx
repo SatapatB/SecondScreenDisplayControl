@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Check,
+  Copy,
   Film,
   Image as ImageIcon,
   LayoutGrid,
@@ -12,6 +14,7 @@ import {
   Pause,
   Play,
   Plus,
+  Radio,
   Repeat,
   Repeat1,
   RotateCcw,
@@ -22,7 +25,12 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { MediaItem, StudioSource } from '../../types/studio';
+import type {
+  MediaItem,
+  MediamtxPathStatus,
+  MediamtxStatus,
+  StudioSource,
+} from '../../types/studio';
 import {
   applyMediaLoopMode,
   extractDroppedMediaFiles,
@@ -44,6 +52,7 @@ const SOURCE_TYPE_LABELS: Record<StudioSource['type'], string> = {
   media: 'Media / Playlist',
   camera: 'Camera / HDMI',
   dshow: 'Analog AV / Crossbar',
+  stream: 'Drone / มือถือ RTMP',
   desktop: 'Window / Screen',
   browser: 'Web Browser',
   timer: 'Timer',
@@ -61,12 +70,51 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   const [playlistView, setPlaylistView] = useState<'list' | 'grid'>('list');
   const [isDraggingPlaylist, setIsDraggingPlaylist] = useState(false);
   const [urlDraft, setUrlDraft] = useState('');
+  const [mtxStatus, setMtxStatus] = useState<MediamtxStatus | null>(null);
+  const [mtxPathStatus, setMtxPathStatus] = useState<MediamtxPathStatus | null>(null);
+  const [mtxEpIdx, setMtxEpIdx] = useState(0);
+  const [copiedStreamKey, setCopiedStreamKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (selectedSource?.type === 'browser') {
       setUrlDraft(selectedSource.browser?.url ?? '');
     }
   }, [selectedSource?.id, selectedSource?.browser?.url]);
+
+  useEffect(() => {
+    if (selectedSource?.type !== 'stream') return;
+    const streamPath = selectedSource.stream?.streamPath || 'dji';
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const [st, pst] = await Promise.all([
+          window.ledApi.ensureMediamtx(streamPath),
+          window.ledApi.getMediamtxPathStatus(streamPath),
+        ]);
+        if (cancelled) return;
+        setMtxStatus(st);
+        setMtxPathStatus(pst);
+        setMtxEpIdx((prev) =>
+          st.endpoints.length > 0 ? Math.min(prev, st.endpoints.length - 1) : 0
+        );
+      } catch {
+        // ignore
+      }
+    };
+
+    void load();
+    const timer = window.setInterval(() => {
+      void window.ledApi.getMediamtxPathStatus(streamPath).then((pst) => {
+        if (!cancelled) setMtxPathStatus(pst);
+      });
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [selectedSource?.id, selectedSource?.type, selectedSource?.stream?.streamPath]);
 
   if (!selectedSource) {
     return (
@@ -830,6 +878,115 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 ตั้งค่า PAL/NTSC
               </button>
             </div>
+          </div>
+        ) : null}
+
+        {/* STREAM (MEDIAMTX RTMP / SRT) INSPECTOR */}
+        {selectedSource.type === 'stream' && selectedSource.stream ? (
+          <div className="space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Radio className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                <span className="font-semibold text-[var(--text-primary)]">
+                  MediaMTX RTMP / SRT
+                </span>
+              </div>
+              <span
+                className={`rounded-md px-2 py-0.5 text-[10px] font-medium ${
+                  mtxPathStatus?.ready
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                    : 'bg-[var(--bg-control)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {mtxPathStatus?.ready ? 'กำลังรับภาพสด' : 'รอสัญญาณเข้า'}
+              </span>
+            </div>
+
+            {mtxStatus?.error ? (
+              <div className="rounded-xl border border-[#cf3636]/40 bg-[#cf3636]/10 p-2.5 text-[11px] text-[#cf3636]">
+                {mtxStatus.error}
+              </div>
+            ) : null}
+
+            {mtxStatus && mtxStatus.endpoints.length > 0 ? (
+              <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-3">
+                <div className="flex flex-wrap gap-1">
+                  {mtxStatus.endpoints.map((ep, idx) => (
+                    <button
+                      key={ep.address}
+                      type="button"
+                      onClick={() => setMtxEpIdx(idx)}
+                      className={`cursor-pointer rounded-md border px-2 py-0.5 text-[10px] transition ${
+                        idx === mtxEpIdx
+                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent-text)]'
+                          : 'border-[var(--border-control)] bg-[var(--bg-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {ep.name}
+                    </button>
+                  ))}
+                </div>
+
+                {(() => {
+                  const activeEp = mtxStatus.endpoints[mtxEpIdx] ?? mtxStatus.endpoints[0];
+                  if (!activeEp) return null;
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <code className="min-w-0 flex-1 truncate rounded-lg bg-[var(--bg-surface)] px-2 py-1.5 font-mono text-[11px] text-[var(--text-primary)]">
+                          {activeEp.rtmpUrl}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(activeEp.rtmpUrl);
+                              setCopiedStreamKey('rtmp');
+                              window.setTimeout(() => setCopiedStreamKey(null), 1600);
+                            } catch {
+                              // ignore
+                            }
+                          }}
+                          className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[var(--cta-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover)]"
+                        >
+                          {copiedStreamKey === 'rtmp' ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                          <span>{copiedStreamKey === 'rtmp' ? 'แล้ว' : 'คัดลอก'}</span>
+                        </button>
+                      </div>
+
+                      {activeEp.qrDataUrl ? (
+                        <div className="flex items-center gap-3">
+                          <div className="shrink-0 rounded-lg bg-white p-1.5">
+                            <img src={activeEp.qrDataUrl} alt="QR RTMP" className="h-24 w-24" />
+                          </div>
+                          <div className="space-y-1 text-[11px] text-[var(--text-secondary)]">
+                            <div className="font-medium text-[var(--text-primary)]">
+                              สแกน QR เพื่อก๊อปลิงก์ลงมือถือ
+                            </div>
+                            <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">
+                              DJI GO 4 → Live Broadcast → Custom RTMP หรือแอป Larix / PRISM Live
+                            </p>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => onRefreshSource(selectedSource.id)}
+              className="bento-focus flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-control-hover)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>เชื่อมต่อสัญญาณภาพใหม่</span>
+            </button>
           </div>
         ) : null}
 

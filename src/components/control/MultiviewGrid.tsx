@@ -10,6 +10,7 @@ import {
   MousePointerClick,
   Pencil,
   Plus,
+  Radio,
   RefreshCw,
   Repeat,
   Repeat1,
@@ -58,6 +59,7 @@ const TYPE_META: Record<SourceType, { label: string; icon: React.ReactNode }> = 
   media: { label: 'Media', icon: <Film className="h-3 w-3" aria-hidden="true" /> },
   camera: { label: 'Camera', icon: <Camera className="h-3 w-3" aria-hidden="true" /> },
   dshow: { label: 'Analog AV', icon: <Cable className="h-3 w-3" aria-hidden="true" /> },
+  stream: { label: 'RTMP Live', icon: <Radio className="h-3 w-3" aria-hidden="true" /> },
   desktop: { label: 'Capture', icon: <Monitor className="h-3 w-3" aria-hidden="true" /> },
   browser: { label: 'Web', icon: <Globe className="h-3 w-3" aria-hidden="true" /> },
   timer: { label: 'Timer', icon: <Clock className="h-3 w-3" aria-hidden="true" /> },
@@ -358,6 +360,8 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
                                 ? ' (Tuner)'
                                 : ''
                             }`}
+                          {source.type === 'stream' &&
+                            `RTMP /${source.stream?.streamPath || 'dji'}`}
                           {source.type === 'desktop' &&
                             (source.desktop?.sourceName || 'Screen/Window')}
                           {source.type === 'browser' && (source.browser?.url || 'Web URL')}
@@ -444,6 +448,7 @@ export const MultiviewGrid: React.FC<MultiviewGridProps> = ({
 
                       {(source.type === 'camera' ||
                         source.type === 'dshow' ||
+                        source.type === 'stream' ||
                         source.type === 'desktop' ||
                         source.type === 'browser') && (
                         <button

@@ -4,11 +4,14 @@ import {
   ArrowUp,
   Cable,
   Camera,
+  Check,
   Clock,
+  Copy,
   Film,
   Globe,
   Monitor,
   Plus,
+  Radio,
   RefreshCw,
   Sliders,
   Trash2,
@@ -19,6 +22,7 @@ import type {
   DshowDeviceInfo,
   MediaItem,
   MediaLoopMode,
+  MediamtxStatus,
   SourceType,
   StudioSource,
 } from '../../types/studio';
@@ -64,6 +68,12 @@ const SOURCE_TYPES: { type: SourceType; label: string; desc: string; icon: React
     label: 'Analog AV / DirectShow',
     desc: 'AVerMedia, การ์ด AV สายเหลือง (เลือก Composite ได้)',
     icon: <Cable className="h-4 w-4" />,
+  },
+  {
+    type: 'stream',
+    label: 'Drone / มือถือ (RTMP)',
+    desc: 'DJI Mavic, กล้องมือถือ (Larix/PRISM) ผ่าน MediaMTX',
+    icon: <Radio className="h-4 w-4" />,
   },
   {
     type: 'desktop',
@@ -132,6 +142,39 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
   const [loadingDshow, setLoadingDshow] = useState(false);
   const [dshowDialogBusy, setDshowDialogBusy] = useState(false);
   const [dshowDialogMsg, setDshowDialogMsg] = useState('');
+
+  // MediaMTX / Drone / Phone RTMP fields
+  const [streamPath, setStreamPath] = useState('dji');
+  const [streamPreset, setStreamPreset] = useState<'dji' | 'phone' | 'custom'>('dji');
+  const [mtxStatus, setMtxStatus] = useState<MediamtxStatus | null>(null);
+  const [loadingMtx, setLoadingMtx] = useState(false);
+  const [selectedEndpointIdx, setSelectedEndpointIdx] = useState(0);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const refreshMediamtx = async (targetPath: string) => {
+    setLoadingMtx(true);
+    try {
+      const st = await window.ledApi.ensureMediamtx(targetPath || 'dji');
+      setMtxStatus(st);
+      setSelectedEndpointIdx((prev) =>
+        st.endpoints.length > 0 ? Math.min(prev, st.endpoints.length - 1) : 0
+      );
+    } catch {
+      setMtxStatus(null);
+    } finally {
+      setLoadingMtx(false);
+    }
+  };
+
+  const handleCopyText = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const refreshCameras = async () => {
     try {
@@ -249,6 +292,8 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       setDshowStandard(editingSource.dshow?.videoStandard ?? 'auto');
       setDshowDeinterlace(editingSource.dshow?.deinterlace ?? true);
       setDshowDialogMsg('');
+      setStreamPath(editingSource.stream?.streamPath ?? 'dji');
+      setStreamPreset(editingSource.stream?.preset ?? 'dji');
     } else {
       setType('media');
       setName('');
@@ -269,6 +314,8 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       setDshowStandard('auto');
       setDshowDeinterlace(true);
       setDshowDialogMsg('');
+      setStreamPath('dji');
+      setStreamPreset('dji');
     }
   }, [isOpen, editingSource]);
 
@@ -280,8 +327,10 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       void refreshDesktopSources();
     } else if (type === 'dshow') {
       void refreshDshowDevices();
+    } else if (type === 'stream') {
+      void refreshMediamtx(streamPath);
     }
-  }, [isOpen, type]);
+  }, [isOpen, type, streamPath]);
 
   if (!isOpen) return null;
 
@@ -320,6 +369,15 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
       else if (type === 'camera') finalName = cameraLabel || 'Camera Input';
       else if (type === 'desktop') finalName = desktopName || 'Screen Capture';
       else if (type === 'dshow') finalName = dshowDeviceName || 'Analog AV Input';
+      else if (type === 'stream') {
+        const clean = streamPath.trim().replace(/^\/+|\/+$/g, '') || 'dji';
+        finalName =
+          streamPreset === 'dji'
+            ? `DJI Drone (${clean})`
+            : streamPreset === 'phone'
+            ? `กล้องมือถือ (${clean})`
+            : `RTMP Stream (${clean})`;
+      }
       else if (type === 'browser') finalName = 'Web Browser';
       else finalName = 'Countdown Timer';
     }
@@ -377,6 +435,16 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
         crossbarPin: dshowPin,
         videoStandard: dshowStandard,
         deinterlace: dshowDeinterlace,
+      };
+    } else if (type === 'stream') {
+      const cleanPath =
+        streamPath
+          .trim()
+          .replace(/^\/+|\/+$/g, '')
+          .replace(/[^a-zA-Z0-9_\-/]/g, '') || 'dji';
+      base.stream = {
+        streamPath: cleanPath,
+        preset: streamPreset,
       };
     }
 
@@ -942,6 +1010,211 @@ export const AddEditSourceModal: React.FC<AddEditSourceModalProps> = ({
                     แนะนำ: หากเสียบสาย RCA สีเหลือง ให้เลือก{' '}
                     <span className="text-[var(--text-primary)]">Composite สายเหลือง (Pin 1)</span> หรือกด{' '}
                     <span className="text-[var(--text-primary)]">ตั้งค่า Crossbar</span> เพื่อเลือก Composite จากไดรเวอร์โดยตรง
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {/* STREAM (MEDIAMTX RTMP / SRT FOR DJI DRONE & PHONE CAMERA) */}
+          {type === 'stream' ? (
+            <div className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    เซิร์ฟเวอร์รับภาพ MediaMTX (RTMP / SRT → WebRTC)
+                  </span>
+                  {loadingMtx ? (
+                    <span className="rounded-md bg-[var(--bg-control)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]">
+                      กำลังเปิด...
+                    </span>
+                  ) : mtxStatus?.running ? (
+                    <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-text)]">
+                      พร้อมรับภาพ (พอร์ต {mtxStatus.rtmpPort})
+                    </span>
+                  ) : (
+                    <span className="rounded-md bg-[#cf3636]/20 px-2 py-0.5 text-[10px] font-medium text-[#cf3636]">
+                      ไม่พร้อมใช้งาน
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void refreshMediamtx(streamPath)}
+                  className="flex cursor-pointer items-center gap-1 rounded-lg bg-[var(--bg-control)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-control-hover)]"
+                >
+                  <RefreshCw className={`h-3 w-3 ${loadingMtx ? 'animate-spin' : ''}`} />
+                  <span>รีเฟรช IP</span>
+                </button>
+              </div>
+
+              {mtxStatus?.error ? (
+                <div className="rounded-lg border border-[#cf3636]/40 bg-[#cf3636]/10 p-2.5 text-[11px] text-[#cf3636]">
+                  {mtxStatus.error}
+                </div>
+              ) : null}
+
+              {/* Preset chips */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-[var(--text-secondary)]">
+                  อุปกรณ์ต้นทาง (Preset)
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'dji', label: 'DJI Mavic / GO 4 / Fly', path: 'dji', defaultName: 'DJI Drone' },
+                      { id: 'phone', label: 'กล้องมือถือ (Larix / PRISM)', path: 'phone1', defaultName: 'กล้องมือถือ 1' },
+                      { id: 'custom', label: 'กำหนดเอง (RTMP / SRT)', path: streamPath || 'live', defaultName: '' },
+                    ] as const
+                  ).map((item) => {
+                    const active = streamPreset === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setStreamPreset(item.id);
+                          if (item.id !== 'custom') {
+                            setStreamPath(item.path);
+                            if (!editingSource && (!name.trim() || name === 'DJI Drone' || name === 'กล้องมือถือ 1')) {
+                              setName(item.defaultName);
+                            }
+                          }
+                        }}
+                        className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          active
+                            ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                            : 'border-[var(--border-control)] bg-[var(--bg-control)] text-[var(--text-secondary)] hover:bg-[var(--bg-control-hover)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Stream Path */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-[var(--text-secondary)]">
+                  ชื่อห้อง / Stream Path (ตั้งแยกได้หลายกล้อง เช่น dji, dji2, phone1)
+                </label>
+                <input
+                  type="text"
+                  value={streamPath}
+                  onChange={(e) => setStreamPath(e.target.value.replace(/[^a-zA-Z0-9_\-/]/g, ''))}
+                  placeholder="dji"
+                  className="bento-input w-full rounded-xl px-3 py-2 font-mono text-sm"
+                />
+              </div>
+
+              {/* Network IP & Copyable RTMP URL + QR */}
+              {mtxStatus && mtxStatus.endpoints.length > 0 ? (
+                <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                      เลือกเครือข่าย:
+                    </span>
+                    {mtxStatus.endpoints.map((ep, idx) => {
+                      const active = idx === selectedEndpointIdx;
+                      return (
+                        <button
+                          key={ep.address}
+                          type="button"
+                          onClick={() => setSelectedEndpointIdx(idx)}
+                          className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] transition ${
+                            active
+                              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent-text)]'
+                              : 'border-[var(--border-control)] bg-[var(--bg-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {ep.name} · {ep.address}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {(() => {
+                    const activeEp = mtxStatus.endpoints[selectedEndpointIdx] ?? mtxStatus.endpoints[0];
+                    if (!activeEp) return null;
+                    return (
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                        {activeEp.qrDataUrl ? (
+                          <div className="shrink-0 self-start rounded-lg bg-white p-1.5">
+                            <img
+                              src={activeEp.qrDataUrl}
+                              alt="QR RTMP URL"
+                              className="h-24 w-24"
+                            />
+                          </div>
+                        ) : null}
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div>
+                            <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+                              ลิงก์ RTMP (นำไปวางใน DJI GO 4 / Larix / PRISM)
+                            </div>
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <code className="min-w-0 flex-1 truncate rounded-lg bg-[var(--bg-recessed)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)]">
+                                {activeEp.rtmpUrl}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyText(activeEp.rtmpUrl, 'rtmp')}
+                                className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[var(--cta-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover)]"
+                              >
+                                {copiedKey === 'rtmp' ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>คัดลอกแล้ว</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3.5 w-3.5" />
+                                    <span>คัดลอก</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div>
+                            <div className="text-[10px] text-[var(--text-muted)]">
+                              SRT URL (ทางเลือกสำหรับ Larix Broadcaster)
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-1.5">
+                              <code className="min-w-0 flex-1 truncate rounded-lg bg-[var(--bg-recessed)] px-2 py-1 font-mono text-[10px] text-[var(--text-secondary)]">
+                                {activeEp.srtUrl}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyText(activeEp.srtUrl, 'srt')}
+                                className="shrink-0 cursor-pointer rounded-md border border-[var(--border-control)] bg-[var(--bg-control)] px-2 py-1 text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                              >
+                                {copiedKey === 'srt' ? 'คัดลอกแล้ว' : 'คัดลอก'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              ) : null}
+
+              <div className="space-y-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                {streamPreset === 'dji' ? (
+                  <p>
+                    <span className="font-medium text-[var(--text-primary)]">วิธีใช้ DJI Mavic 2 Pro:</span>{' '}
+                    ต่อ Wi-Fi/Hotspot เดียวกัน (หรือ Tailscale) → เปิดแอป{' '}
+                    <span className="text-[var(--text-primary)]">DJI GO 4 → Live Broadcast → Custom RTMP</span>{' '}
+                    → สแกน QR หรือวางลิงก์ RTMP ด้านบนแล้วกดเริ่มสตรีม ภาพจะขึ้นจออัตโนมัติ
+                  </p>
+                ) : (
+                  <p>
+                    <span className="font-medium text-[var(--text-primary)]">วิธีใช้กล้องมือถือ:</span>{' '}
+                    เปิดแอป <span className="text-[var(--text-primary)]">Larix Broadcaster</span> หรือ{' '}
+                    <span className="text-[var(--text-primary)]">PRISM Live Studio</span> (ฟรีทั้ง iOS/Android) →
+                    เลือก <span className="text-[var(--text-primary)]">Custom RTMP</span> → วางลิงก์ด้านบนแล้วกดถ่ายทอดสด
                   </p>
                 )}
               </div>

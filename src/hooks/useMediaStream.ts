@@ -54,6 +54,7 @@ async function acquireCameraStream(
         deviceId: { exact: targetId },
         width: { ideal: 1920 },
         height: { ideal: 1080 },
+        frameRate: { ideal: 30 },
       },
       audio: false,
     });

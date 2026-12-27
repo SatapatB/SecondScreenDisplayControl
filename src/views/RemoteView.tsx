@@ -54,6 +54,8 @@ function sourceIcon(type: SourceType): React.ReactNode {
       return <Camera className="h-4 w-4" aria-hidden="true" />;
     case 'dshow':
       return <Cable className="h-4 w-4" aria-hidden="true" />;
+    case 'stream':
+      return <Radio className="h-4 w-4" aria-hidden="true" />;
     case 'desktop':
       return <Monitor className="h-4 w-4" aria-hidden="true" />;
     case 'browser':

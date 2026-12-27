@@ -34,6 +34,9 @@ jobs:
       - name: Run TypeScript typecheck
         run: npm run typecheck
 
+      - name: Download MediaMTX Windows binary
+        run: npm run fetch:mediamtx
+
       - name: Build Windows Portable and Setup EXE
         run: npm run build:win -- --publish never
 

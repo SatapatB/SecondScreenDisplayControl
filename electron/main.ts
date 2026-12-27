@@ -22,6 +22,12 @@ import {
   type DshowSourceConfig,
 } from './dshowManager';
 import {
+  destroyMediamtx,
+  ensureMediamtxRunning,
+  getMediamtxPathStatus,
+  getMediamtxStatus,
+} from './mediamtxManager';
+import {
   destroyAllBrowserSources,
   destroyBrowserSource,
   getBrowserMediaSourceId,
@@ -43,6 +49,11 @@ import {
   startRemoteServer,
   stopRemoteServer,
 } from './remoteServer';
+
+// Prevent Windows Media Foundation Camera Frame Server from throttling UVC capture cards
+// (e.g. Canon R8 HDMI-to-USB) to ~5 FPS when DirectShow analog capture cards run concurrently.
+// Does NOT affect Windows Graphics Capture (WGC) used for window/screen sources.
+app.commandLine.appendSwitch('disable-features', 'MediaFoundationVideoCapture');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -535,6 +546,16 @@ function registerIpcHandlers(): void {
     (_event, sourceId: string, deviceName: string, dialogType: 'crossbar' | 'video') =>
       openDshowDialog(sourceId, deviceName, dialogType)
   );
+
+  ipcMain.handle('mediamtx:ensure', (_event, streamPath?: string) =>
+    ensureMediamtxRunning(streamPath)
+  );
+  ipcMain.handle('mediamtx:status', (_event, streamPath?: string) =>
+    getMediamtxStatus(streamPath)
+  );
+  ipcMain.handle('mediamtx:path-status', (_event, streamPath: string) =>
+    getMediamtxPathStatus(streamPath)
+  );
 }
 
 app.whenReady().then(() => {
@@ -572,6 +593,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   destroyAllBrowserSources();
   void destroyAllDshowStreams();
+  destroyMediamtx();
   void stopRemoteServer();
 });
 
