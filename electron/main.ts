@@ -28,6 +28,15 @@ import {
   getMediamtxStatus,
 } from './mediamtxManager';
 import {
+  cancelUpdateDownload,
+  checkForUpdates,
+  configureUpdater,
+  downloadUpdate,
+  getUpdateStatus,
+  installDownloadedUpdate,
+  openReleasesPage,
+} from './updaterManager';
+import {
   destroyAllBrowserSources,
   destroyBrowserSource,
   getBrowserMediaSourceId,
@@ -556,6 +565,15 @@ function registerIpcHandlers(): void {
   ipcMain.handle('mediamtx:path-status', (_event, streamPath: string) =>
     getMediamtxPathStatus(streamPath)
   );
+
+  ipcMain.handle('updater:status', () => getUpdateStatus());
+  ipcMain.handle('updater:check', () => checkForUpdates());
+  ipcMain.handle('updater:download', () => downloadUpdate());
+  ipcMain.handle('updater:cancel', () => cancelUpdateDownload());
+  ipcMain.handle('updater:install', () => installDownloadedUpdate());
+  ipcMain.handle('updater:open-releases', () => {
+    openReleasesPage();
+  });
 }
 
 app.whenReady().then(() => {
@@ -576,8 +594,18 @@ app.whenReady().then(() => {
     getOutputStatus,
     getLatestState: () => lastSyncedState,
   });
+  configureUpdater((status) => {
+    if (controlWindow && !controlWindow.isDestroyed()) {
+      controlWindow.webContents.send('updater:status-changed', status);
+    }
+  });
   registerIpcHandlers();
   createControlWindow();
+
+  // Silent auto-check for updates 4s after startup
+  setTimeout(() => {
+    void checkForUpdates();
+  }, 4000);
 
   screen.on('display-added', pushDisplaysChanged);
   screen.on('display-removed', pushDisplaysChanged);

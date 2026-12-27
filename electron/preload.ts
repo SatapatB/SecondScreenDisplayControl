@@ -7,10 +7,12 @@ import type {
   StreamNetworkEndpoint,
   StreamSourceConfig,
 } from './mediamtxManager';
+import type { UpdatePhase, UpdateStatus } from './updaterManager';
 
 export type { RemoteCommand, RemoteNetworkUrl, RemoteStatus };
 export type { DshowDeviceInfo, DshowSessionStatus, DshowSourceConfig };
 export type { MediamtxPathStatus, MediamtxStatus, StreamNetworkEndpoint, StreamSourceConfig };
+export type { UpdatePhase, UpdateStatus };
 
 export interface DisplayInfo {
   id: number;
@@ -182,6 +184,25 @@ const api = {
 
   getMediamtxPathStatus: (streamPath: string): Promise<MediamtxPathStatus> =>
     ipcRenderer.invoke('mediamtx:path-status', streamPath),
+
+  getUpdateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('updater:status'),
+
+  checkForUpdates: (): Promise<UpdateStatus> => ipcRenderer.invoke('updater:check'),
+
+  downloadUpdate: (): Promise<UpdateStatus> => ipcRenderer.invoke('updater:download'),
+
+  cancelUpdateDownload: (): Promise<UpdateStatus> => ipcRenderer.invoke('updater:cancel'),
+
+  installDownloadedUpdate: (): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('updater:install'),
+
+  openReleasesPage: (): Promise<void> => ipcRenderer.invoke('updater:open-releases'),
+
+  onUpdateStatusChanged: (cb: (status: UpdateStatus) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, status: UpdateStatus) => cb(status);
+    ipcRenderer.on('updater:status-changed', handler);
+    return () => ipcRenderer.removeListener('updater:status-changed', handler);
+  },
 };
 
 contextBridge.exposeInMainWorld('ledApi', api);

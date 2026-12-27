@@ -207,6 +207,36 @@ export interface MediamtxPathStatus {
   error: string | null;
 }
 
+export type UpdatePhase =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'up-to-date'
+  | 'downloading'
+  | 'downloaded'
+  | 'installing'
+  | 'error';
+
+export interface UpdateStatus {
+  phase: UpdatePhase;
+  currentVersion: string;
+  latestVersion: string | null;
+  releaseName: string | null;
+  releaseNotes: string | null;
+  releaseUrl: string;
+  publishedAt: string | null;
+  assetName: string | null;
+  assetSize: number;
+  downloadProgress: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  downloadedFilePath: string | null;
+  isPortable: boolean;
+  isPackaged: boolean;
+  error: string | null;
+  lastCheckedAt: number | null;
+}
+
 export interface RemoteNetworkUrl {
   name: string;
   address: string;
@@ -302,6 +332,13 @@ export interface LedApi {
   ensureMediamtx: (streamPath?: string) => Promise<MediamtxStatus>;
   getMediamtxStatus: (streamPath?: string) => Promise<MediamtxStatus>;
   getMediamtxPathStatus: (streamPath: string) => Promise<MediamtxPathStatus>;
+  getUpdateStatus: () => Promise<UpdateStatus>;
+  checkForUpdates: () => Promise<UpdateStatus>;
+  downloadUpdate: () => Promise<UpdateStatus>;
+  cancelUpdateDownload: () => Promise<UpdateStatus>;
+  installDownloadedUpdate: () => Promise<{ ok: boolean; error?: string }>;
+  openReleasesPage: () => Promise<void>;
+  onUpdateStatusChanged: (cb: (status: UpdateStatus) => void) => () => void;
 }
 
 declare global {

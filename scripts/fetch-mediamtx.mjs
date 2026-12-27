@@ -1,4 +1,4 @@
-import { createWriteStream, existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, createWriteStream, existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -47,16 +47,12 @@ async function main() {
   mkdirSync(extractDir, { recursive: true });
 
   console.log('[fetch-mediamtx] Extracting mediamtx.exe...');
-  execFileSync(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      `Expand-Archive -LiteralPath '${zipPath.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force; Copy-Item -LiteralPath '${join(extractDir, 'mediamtx.exe').replace(/'/g, "''")}' -Destination '${targetExe.replace(/'/g, "''")}' -Force`,
-    ],
-    { stdio: 'inherit' }
-  );
+  execFileSync('tar.exe', ['-xf', zipPath, '-C', extractDir], { stdio: 'inherit' });
+  const extractedExe = join(extractDir, 'mediamtx.exe');
+  if (!existsSync(extractedExe)) {
+    throw new Error('mediamtx.exe was not found inside the downloaded archive.');
+  }
+  copyFileSync(extractedExe, targetExe);
 
   rmSync(zipPath, { force: true });
   rmSync(extractDir, { recursive: true, force: true });

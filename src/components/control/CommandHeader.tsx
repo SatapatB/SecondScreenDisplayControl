@@ -1,6 +1,12 @@
 import React from 'react';
-import { Monitor, Moon, Plus, RefreshCw, Smartphone, Sun, Tv } from 'lucide-react';
-import type { DisplayInfo, RemoteStatus, ScalingMode, ThemeMode } from '../../types/studio';
+import { Download, Monitor, Moon, Plus, RefreshCw, Smartphone, Sun, Tv } from 'lucide-react';
+import type {
+  DisplayInfo,
+  RemoteStatus,
+  ScalingMode,
+  ThemeMode,
+  UpdateStatus,
+} from '../../types/studio';
 
 export type CategoryFilter = 'all' | 'media' | 'live' | 'browser' | 'timer';
 
@@ -12,6 +18,7 @@ interface CommandHeaderProps {
   studioMode: boolean;
   theme: ThemeMode;
   remoteStatus: RemoteStatus;
+  updateStatus: UpdateStatus;
   onSelectCategory: (cat: CategoryFilter) => void;
   onSelectDisplay: (id: number) => void;
   onRefreshDisplays: () => void;
@@ -19,6 +26,7 @@ interface CommandHeaderProps {
   onToggleStudioMode: () => void;
   onChangeTheme: (theme: ThemeMode) => void;
   onOpenRemoteModal: () => void;
+  onOpenUpdateModal: () => void;
   onOpenAddModal: () => void;
 }
 
@@ -44,6 +52,7 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
   studioMode,
   theme,
   remoteStatus,
+  updateStatus,
   onSelectCategory,
   onSelectDisplay,
   onRefreshDisplays,
@@ -51,8 +60,14 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
   onToggleStudioMode,
   onChangeTheme,
   onOpenRemoteModal,
+  onOpenUpdateModal,
   onOpenAddModal,
 }) => {
+  const hasUpdate =
+    updateStatus.phase === 'available' ||
+    updateStatus.phase === 'downloading' ||
+    updateStatus.phase === 'downloaded';
+
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] px-5 py-2.5">
       {/* Left: Brand + Category Filter Segmented Tabs */}
@@ -61,11 +76,39 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
           <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-control)] text-[var(--text-primary)]">
             <Tv className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex items-center gap-1.5">
             <span className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
               LED Studio
             </span>
-            <span className="text-[11px] font-medium text-[var(--text-muted)]">v1.0.16</span>
+            <button
+              type="button"
+              onClick={onOpenUpdateModal}
+              title={
+                hasUpdate
+                  ? `มีเวอร์ชันใหม่ v${updateStatus.latestVersion} — คลิกเพื่ออัปเดต`
+                  : 'คลิกเพื่อเช็คอัปเดตโปรแกรม'
+              }
+              className={`bento-focus flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium transition ${
+                hasUpdate
+                  ? 'bg-[var(--cta-bg)] font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover)]'
+                  : 'border border-[var(--border-subtle)] bg-[var(--bg-control)] text-[var(--text-muted)] hover:border-[var(--border-control)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {hasUpdate ? (
+                <>
+                  <Download className="h-3 w-3" aria-hidden="true" />
+                  <span>
+                    {updateStatus.phase === 'downloading'
+                      ? `${updateStatus.downloadProgress}%`
+                      : updateStatus.phase === 'downloaded'
+                      ? `ติดตั้ง v${updateStatus.latestVersion}`
+                      : `อัปเดต v${updateStatus.latestVersion}`}
+                  </span>
+                </>
+              ) : (
+                <span>v{updateStatus.currentVersion}</span>
+              )}
+            </button>
           </div>
         </div>
 

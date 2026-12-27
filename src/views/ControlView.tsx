@@ -11,6 +11,7 @@ import type {
   StudioState,
   ThemeMode,
   TimerMode,
+  UpdateStatus,
 } from '../types/studio';
 import { createDefaultState, mergePersistedState } from '../utils/defaultState';
 import { applyMediaLoopMode, resolveMediaLoopMode } from '../utils/mediaUrl';
@@ -21,6 +22,27 @@ import { TimerAudioColumn } from '../components/control/TimerAudioColumn';
 import { InspectorPanel } from '../components/control/InspectorPanel';
 import { AddEditSourceModal } from '../components/control/AddEditSourceModal';
 import { RemoteControlModal } from '../components/control/RemoteControlModal';
+import { UpdateModal } from '../components/control/UpdateModal';
+
+const INITIAL_UPDATE_STATUS: UpdateStatus = {
+  phase: 'idle',
+  currentVersion: '1.0.17',
+  latestVersion: null,
+  releaseName: null,
+  releaseNotes: null,
+  releaseUrl: 'https://github.com/SatapatB/SecondScreenDisplayControl/releases',
+  publishedAt: null,
+  assetName: null,
+  assetSize: 0,
+  downloadProgress: 0,
+  downloadedBytes: 0,
+  totalBytes: 0,
+  downloadedFilePath: null,
+  isPortable: false,
+  isPackaged: false,
+  error: null,
+  lastCheckedAt: null,
+};
 
 const INITIAL_REMOTE_STATUS: RemoteStatus = {
   running: false,
@@ -43,6 +65,8 @@ export const ControlView: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [remoteModalOpen, setRemoteModalOpen] = useState(false);
   const [remoteStatus, setRemoteStatus] = useState<RemoteStatus>(INITIAL_REMOTE_STATUS);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>(INITIAL_UPDATE_STATUS);
   const [editingSource, setEditingSource] = useState<StudioSource | null>(null);
   const [refreshNonceMap, setRefreshNonceMap] = useState<Record<string, number>>({});
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
@@ -57,17 +81,19 @@ export const ControlView: React.FC = () => {
   useEffect(() => {
     let mounted = true;
     const init = async () => {
-      const [loadedDisplays, status, saved, initialRemote] = await Promise.all([
+      const [loadedDisplays, status, saved, initialRemote, initialUpdate] = await Promise.all([
         window.ledApi.getDisplays(),
         window.ledApi.getOutputStatus(),
         window.ledApi.loadPersistedState(),
         window.ledApi.getRemoteStatus(),
+        window.ledApi.getUpdateStatus(),
       ]);
       if (!mounted) return;
 
       setDisplays(loadedDisplays);
       setOutputStatus(status);
       setRemoteStatus(initialRemote);
+      setUpdateStatus(initialUpdate);
 
       const merged = mergePersistedState(saved);
       const validDisplayIds = new Set(loadedDisplays.map((d) => d.id));
@@ -95,6 +121,9 @@ export const ControlView: React.FC = () => {
     const unsubRemoteStatus = window.ledApi.onRemoteStatusChanged((nextRemote) => {
       setRemoteStatus(nextRemote);
     });
+    const unsubUpdateStatus = window.ledApi.onUpdateStatusChanged((nextUpdate) => {
+      setUpdateStatus(nextUpdate);
+    });
 
     return () => {
       mounted = false;
@@ -102,6 +131,7 @@ export const ControlView: React.FC = () => {
       unsubStatus();
       unsubReady();
       unsubRemoteStatus();
+      unsubUpdateStatus();
     };
   }, []);
 
@@ -900,6 +930,7 @@ export const ControlView: React.FC = () => {
         studioMode={state.studioMode}
         theme={activeTheme}
         remoteStatus={remoteStatus}
+        updateStatus={updateStatus}
         onSelectCategory={setCategoryFilter}
         onSelectDisplay={(id) => void handleSelectDisplay(id)}
         onRefreshDisplays={() => void handleRefreshDisplays()}
@@ -909,6 +940,12 @@ export const ControlView: React.FC = () => {
         }
         onChangeTheme={(theme) => setState((prev) => ({ ...prev, theme }))}
         onOpenRemoteModal={() => setRemoteModalOpen(true)}
+        onOpenUpdateModal={() => {
+          setUpdateModalOpen(true);
+          if (updateStatus.phase === 'idle' || updateStatus.phase === 'error') {
+            void window.ledApi.checkForUpdates();
+          }
+        }}
         onOpenAddModal={() => {
           setEditingSource(null);
           setModalOpen(true);
@@ -1152,6 +1189,17 @@ export const ControlView: React.FC = () => {
           const next = await window.ledApi.setRemoteRequirePin(requirePin);
           setRemoteStatus(next);
         }}
+      />
+
+      <UpdateModal
+        isOpen={updateModalOpen}
+        status={updateStatus}
+        onClose={() => setUpdateModalOpen(false)}
+        onCheck={() => void window.ledApi.checkForUpdates()}
+        onDownload={() => void window.ledApi.downloadUpdate()}
+        onCancelDownload={() => void window.ledApi.cancelUpdateDownload()}
+        onInstall={() => void window.ledApi.installDownloadedUpdate()}
+        onOpenReleases={() => void window.ledApi.openReleasesPage()}
       />
     </div>
   );
